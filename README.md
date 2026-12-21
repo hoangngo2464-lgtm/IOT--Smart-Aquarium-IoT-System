@@ -1,203 +1,154 @@
-# 🐠 BECA – Smart Aquarium IoT System
+# BECA Smart Aquarium IoT System (v5.0)
 
-**BECA (Bể Cá IoT)** là dự án xây dựng hệ thống giám sát và điều khiển bể cá thông minh ứng dụng Internet of Things (IoT). Hệ thống sử dụng ESP32 để thu thập dữ liệu cảm biến, điều khiển các thiết bị trong bể cá và đồng bộ dữ liệu lên nền tảng đám mây. Người dùng có thể theo dõi trạng thái bể cá và thực hiện các thao tác điều khiển thông qua giao diện web.
+**Hệ thống IoT Giám sát Chất lượng nước & Điều khiển Bể cá thông minh sử dụng ESP32**  
+Kiến trúc **Self-Hosted Server** (Node.js + Express + WebSocket SSL 2 chiều + SQLite WAL) kết hợp **Web Dashboard**, **Ứng dụng Di động Flutter** và **Cập nhật Firmware từ xa (OTA qua GitHub)**.
 
-Dự án hướng đến việc tự động hóa quá trình chăm sóc bể cá, hỗ trợ theo dõi chất lượng nước và giúp người dùng quản lý hệ thống từ xa thuận tiện hơn.
+---
 
-## 🌐 Demo
-
-* **Giao diện web:** https://beca-theta.vercel.app
-* **Mã nguồn:** https://github.com/hoangngo2464-lgtm/beca
-
-## ✨ Chức năng chính
-
-### 1. Giám sát chất lượng nước
-
-* Thu thập dữ liệu từ cảm biến TDS để theo dõi chỉ số tổng chất rắn hòa tan trong nước.
-* Đọc dữ liệu cảm biến độ đục (Turbidity) để hỗ trợ đánh giá độ trong của nước.
-* Hiển thị dữ liệu cảm biến trên giao diện web.
-* Theo dõi các chỉ số và đối chiếu với ngưỡng cấu hình để hỗ trợ phát hiện những thay đổi bất thường.
-
-### 2. Điều khiển thiết bị từ xa
-
-* Bật/tắt máy bơm nước thông qua giao diện web.
-* Điều khiển đèn chiếu sáng của bể cá.
-* Hỗ trợ chế độ điều khiển tự động và thủ công theo cấu hình hệ thống.
-* Thiết lập lịch hoạt động cho đèn.
-
-### 3. Giao diện giám sát trực quan
-
-* Hiển thị trạng thái hoạt động của máy bơm và đèn.
-* Theo dõi các thông số chất lượng nước.
-* Hiển thị thông tin trạng thái tổng quan của bể cá.
-* Tích hợp giao diện phân tích dữ liệu và trợ lý AI hỗ trợ người dùng tìm hiểu tình trạng bể cá.
-
-### 4. Kết nối IoT và lưu trữ dữ liệu
-
-* Sử dụng Wi-Fi để kết nối ESP32 với hệ thống trực tuyến.
-* Sử dụng Firebase Realtime Database để đồng bộ dữ liệu cảm biến và trạng thái điều khiển.
-* Đồng bộ dữ liệu giữa thiết bị và giao diện web.
-* Hỗ trợ lưu tạm dữ liệu khi mất kết nối và đồng bộ lại khi Wi-Fi được khôi phục.
-
-### 5. Cập nhật firmware OTA
-
-* Hỗ trợ cập nhật firmware ESP32 qua mạng Wi-Fi mà không cần nạp chương trình qua cáp USB trong mỗi lần cập nhật.
-* Theo dõi tiến trình cập nhật.
-* Gửi trạng thái cập nhật lên hệ thống để giao diện web hiển thị.
-* Thông báo trạng thái cập nhật thành công hoặc thất bại.
-
-## 🏗️ Kiến trúc hệ thống
-
-Hệ thống được tổ chức thành ba thành phần chính:
-
-1. **Thiết bị phần cứng:** ESP32, cảm biến và các thiết bị chấp hành.
-2. **Nền tảng dữ liệu:** Firebase Realtime Database dùng để trao đổi dữ liệu và lưu cấu hình.
-3. **Giao diện người dùng:** Website dùng để giám sát thông số, điều khiển thiết bị và quản lý cấu hình.
-
-### Sơ đồ hoạt động
+## 1. Kiến trúc Tổng thể Hệ thống
 
 ```mermaid
-flowchart TD
-    A[Cảm biến TDS] --> D[ESP32]
-    B[Cảm biến độ đục] --> D
-    D --> E[Xử lý dữ liệu]
-    E --> F[Firebase Realtime Database]
-    F <--> G[Giao diện Web]
-    G --> H[Thay đổi cấu hình / Điều khiển]
-    H --> F
-    F --> D
-    D --> I[Điều khiển máy bơm]
-    D --> J[Điều khiển đèn]
+flowchart LR
+    subgraph HW["Bể cá (ESP32 Firmware v5.0.0)"]
+        ESP["ESP32 Dev Module\n- TDS (GPIO 34) & Độ đục (GPIO 35)\n- Relay Bơm (GPIO 25), Đèn (GPIO 26)\n- LCD 16x2 I2C (GPIO 21 / 22)"]
+    end
+
+    subgraph NET["Internet"]
+        NGROK["Ngrok SSL Tunnel\n(HTTPS / WSS 443)"]
+        GH["GitHub Raw CDN\n(Lưu tệp .bin cho OTA)"]
+    end
+
+    subgraph SRV_BOX["BECA Self-Hosted Server (Node.js :4000)"]
+        SRV["Express + WebSocket Hub + Auth"]
+        DB[("SQLite 3 (WAL Mode)\ndata/beca.db")]
+        WEB["Web Console (/dashboard)"]
+        SRV <--> DB
+        SRV --- WEB
+    end
+
+    subgraph CLIENT["Người dùng"]
+        APP["Mobile App (Flutter) & Trình duyệt Web"]
+    end
+
+    ESP <== "WebSocket SSL 2 chiều\n(DEVICE_KEY)" ==> NGROK
+    NGROK <== "Đường hầm TLS" ==> SRV
+    APP <== "WSS / HTTPS\n(API_SECRET_TOKEN)" ==> NGROK
+    ESP -. "Tải tệp .bin khi OTA" .-> GH
 ```
 
-Sơ đồ kiến trúc tổng quan của dự án cũng được lưu trong repository.
+### Điểm nổi bật của phiên bản v5.0
+- **Máy chủ tự lưu trữ độc lập:** `server/` tự lưu dữ liệu vào **SQLite (`data/beca.db`, chế độ WAL)** với 4 bảng quan hệ (`realtime_state`, `device_config`, `sensor_history`, `event_logs`) và phục vụ trực tiếp giao diện Web tại `/dashboard`.
+- **WebSocket SSL 2 chiều (`wss://`):** ESP32 giữ 1 kết nối WebSocket duy nhất để gửi dữ liệu cảm biến mỗi 2 giây (hoặc gửi tức thì khi số liệu biến thiên mạnh) và nhận lệnh bật/tắt bơm, đèn với độ trễ dưới 1 giây.
+- **Xử lý tín hiệu chính xác:** Đọc cảm biến mỗi `0.5 giây` (trung bình 32 mẫu ADC, lọc `EMA α = 0.5`), dùng `analogReadMilliVolts()` + `ADC_11db` cho cảm biến TDS.
+- **Hoạt động tự chủ & Chống mất dữ liệu:** Khi mất kết nối mạng, ESP32 vẫn tự lọc nước/bật đèn theo ngưỡng và lưu tối đa **120 mẫu** vào bộ đệm vòng RAM, tự đồng bộ bù khi có mạng lại.
+- **Phân tích AI thực tế:** Hỗ trợ **Groq** và **Google Gemini** trực tiếp trên Web/App, tự động dò mô hình khả dụng trên tài khoản Groq.
 
-## 🧰 Công nghệ sử dụng
+---
 
-| Thành phần                   | Công nghệ                                      |
-| ---------------------------- | ---------------------------------------------- |
-| Vi điều khiển                | ESP32                                          |
-| Lập trình firmware           | Arduino IDE, C/C++                             |
-| Kết nối không dây            | Wi-Fi                                          |
-| Cơ sở dữ liệu thời gian thực | Firebase Realtime Database                     |
-| Giao diện người dùng         | HTML, CSS, JavaScript                          |
-| Triển khai website           | Vercel                                         |
-| Cập nhật phần mềm            | OTA (Over-The-Air)                             |
-| Phân tích AI                 | Groq API, mô hình Llama 3.3 trên giao diện web |
-
-## 📁 Cấu trúc repository
+## 2. Cấu trúc Kho lưu trữ
 
 ```text
-beca/
-├── app/                                  # Thư mục ứng dụng
-├── Sơ đồ kiến trúc tổng quan hệ thống IoT bể cá.png
-├── beca_4.0.3.ino.bin                    # Firmware đã biên dịch
-├── beca_ota.ino                          # Mã nguồn firmware có hỗ trợ OTA
-├── index.html.html                       # Tệp giao diện web
-├── wepro.html                            # Giao diện web phiên bản phát triển
-└── README.md                             # Tài liệu dự án
+IOT--Smart-Aquarium-IoT-System/
+├── firmware/
+│   └── beca_5.0.0/
+│       ├── beca_5.0.0.ino           # Mã nguồn Firmware ESP32 (WebSocket SSL + OTA)
+│       └── beca_5.0.0.ino.bin       # Tệp nhị phân biên dịch sẵn cho OTA
+├── server/
+│   ├── START_BECA_SERVER.bat        # Tệp khởi chạy nhanh trên Windows
+│   ├── package.json                 # Khai báo phụ thuộc (express, cors, ws, @ngrok/ngrok)
+│   ├── .env.example                 # Mẫu cấu hình cổng, khóa bảo mật & Ngrok
+│   ├── public/index.html            # Trang quản trị Server & kiểm tra CSDL SQLite
+│   └── src/
+│       ├── server.js                # Khởi chạy HTTP + WebSocket + Ngrok + Static Web
+│       ├── config.js                # Đọc biến môi trường từ .env
+│       ├── db.js                    # Khởi tạo SQLite WAL (4 bảng) & Prepared Statements
+│       ├── wsHub.js                 # Trung tâm điều phối WebSocket 2 chiều
+│       ├── firebaseBridge.js        # Cầu nối đồng bộ tùy chọn với Firebase
+│       └── routes/api.js            # Hệ thống REST API bảo mật (/api/*)
+├── iot-ai-dashboard/
+│   ├── index.html                   # Giao diện Web BECA Console v5.0 (Light Mode SaaS)
+│   ├── css/                         # Stylesheet (style.css, components.css, responsive.css)
+│   └── js/                          # 12 module ES6 (data, dashboard, devices, ota, ai-monitoring...)
+└── mobile-app/
+    ├── pubspec.yaml                 # Khai báo thư viện Flutter
+    ├── lib/                         # Mã nguồn Dart/Flutter (models, screens, services, widgets)
+    └── android/                     # Cấu hình đóng gói Android
 ```
 
-## 🚀 Hướng dẫn sử dụng
+---
 
-### 1. Truy cập giao diện web
+## 3. Sơ đồ Đấu nối Phần cứng (ESP32 Dev Module)
 
-Mở đường dẫn:
+| Thiết bị / Cảm biến | Chân ESP32 | Ghi chú |
+| :--- | :--- | :--- |
+| Cảm biến **TDS** | `GPIO 34` (`ADC1_CH6`) | Đọc điện áp hiệu chuẩn `analogReadMilliVolts()` |
+| Cảm biến **Độ đục (Turbidity)** | `GPIO 35` (`ADC1_CH7`) | Chuyển đổi sang `%` độ đục |
+| **Relay Máy bơm lọc** | `GPIO 25` | `HIGH` = Bật bơm; hỗ trợ Auto / ON / OFF |
+| **Relay Đèn thủy sinh** | `GPIO 26` | `HIGH` = Bật đèn; hỗ trợ Theo lịch / ON / OFF |
+| **LCD 16×2 I2C (PCF8574)** | `GPIO 21` (SDA), `GPIO 22` (SCL) | Địa chỉ I2C `0x27` |
 
-https://beca-theta.vercel.app
+---
 
-Giao diện web là nơi người dùng theo dõi dữ liệu cảm biến, trạng thái thiết bị và cấu hình các chức năng được hỗ trợ.
+## 4. Hướng dẫn Cài đặt & Vận hành
 
-### 2. Chuẩn bị phần cứng
+### Bước 1: Khởi chạy BECA Server
+1. Di chuyển vào thư mục `server/`:
+   ```bash
+   cd server
+   npm install
+   ```
+2. Sao chép tệp `.env.example` thành `.env` và điền thông tin bảo mật của bạn:
+   ```env
+   PORT=4000
+   DEVICE_KEY=your_esp32_device_key
+   API_SECRET_TOKEN=your_admin_password
+   NGROK_ENABLED=true
+   NGROK_AUTHTOKEN=your_ngrok_authtoken
+   NGROK_DOMAIN=your-domain.ngrok-free.dev
+   ```
+3. Khởi động Server (trên Windows có thể bấm đúp `START_BECA_SERVER.bat`):
+   ```bash
+   npm start
+   ```
+   - Trang quản trị Server & SQLite: `http://localhost:4000`
+   - Web BECA Console: `http://localhost:4000/dashboard`
 
-Các thành phần chính của hệ thống gồm:
+### Bước 2: Nạp Firmware lên ESP32 (`firmware/beca_5.0.0/beca_5.0.0.ino`)
+1. Mở Arduino IDE → **Library Manager** → cài đặt các thư viện:
+   - `WebSockets` (tác giả **Markus Sattler**)
+   - `WiFiManager` (tác giả **tzapu**)
+   - `ArduinoJson` (tác giả **Benoit Blanchon**)
+   - `LiquidCrystal I2C` (tác giả **Frank de Brabander**)
+2. Cập nhật `BECA_WS_HOST` và `BECA_DEVICE_KEY` trong `beca_5.0.0.ino` khớp với `.env`.
+3. Chọn **Tools → Partition Scheme → `No FS 4MB (2MB APP x2)`** *(hoặc `Minimal SPIFFS 1.9MB APP with OTA`)* rồi bấm **Upload**.
+4. Nếu chưa cấu hình Wi-Fi, kết nối điện thoại tới Wi-Fi **`BeCa_IoT_Setup`** để nhập thông tin Wi-Fi nhà.
 
-* ESP32.
-* Cảm biến TDS.
-* Cảm biến độ đục.
-* Mạch điều khiển máy bơm.
-* Mạch điều khiển đèn.
-* Nguồn cấp phù hợp.
-* Màn hình LCD nếu sử dụng cấu hình phần cứng tương ứng.
+### Bước 3: Chạy Ứng dụng Di động Flutter (`mobile-app/`)
+```bash
+cd mobile-app
+flutter pub get
+flutter analyze
+flutter run
+```
+*(Để xuất file `.apk` cài đặt Android bằng `flutter build apk --release`, máy cần cài sẵn Java JDK 17 và Android SDK API 34).*
 
-Cần đối chiếu sơ đồ đấu nối và các chân GPIO được khai báo trong firmware trước khi kết nối phần cứng.
+---
 
-### 3. Cấu hình Firebase
+## 5. Quy trình Cập nhật Firmware từ xa (OTA qua GitHub)
 
-* Tạo hoặc sử dụng một dự án Firebase.
-* Kích hoạt Firebase Realtime Database.
-* Cấu hình thông tin kết nối tương ứng trong firmware và giao diện web.
-* Thiết lập quy tắc bảo mật cho cơ sở dữ liệu trước khi vận hành.
-* Đảm bảo ESP32 và giao diện web cùng sử dụng đúng cấu trúc dữ liệu.
+1. Mở `firmware/beca_5.0.0/beca_5.0.0.ino`, tăng biến `currentVersion` (ví dụ từ `"5.0.0"` lên `"5.0.1"`).
+2. Trong Arduino IDE chọn **Sketch → Export Compiled Binary** (`Ctrl + Alt + S`) để xuất tệp `.ino.bin`.
+3. Tải tệp `.ino.bin` lên kho GitHub (Public), bấm **Raw** để lấy đường dẫn `https://raw.githubusercontent.com/.../beca_5.0.0.ino.bin`.
+4. Trên Web Dashboard → vào mục **OTA Firmware** → nhập phiên bản mục tiêu (`5.0.1`) + dán đường dẫn **Raw** → bấm **Triển khai Firmware OTA lên ESP32**.
+5. ESP32 tự tải tệp `.bin` qua HTTPS, báo tiến độ `%` lên LCD & Web, kiểm tra toàn vẹn và tự khởi động lại sang phiên bản mới.
 
-**Lưu ý:** Không công khai mật khẩu Wi-Fi, khóa bí mật hoặc thông tin xác thực của Firebase trong repository.
+---
 
-### 4. Nạp firmware cho ESP32
+## 6. Bảo mật khi đưa mã nguồn lên GitHub
 
-1. Cài đặt Arduino IDE và gói hỗ trợ ESP32.
-2. Mở file `beca_ota.ino`.
-3. Cài đặt các thư viện cần thiết theo phần khai báo trong mã nguồn.
-4. Kiểm tra cấu hình Wi-Fi, Firebase và chân kết nối phần cứng.
-5. Chọn đúng board ESP32 và cổng COM.
-6. Biên dịch và nạp chương trình.
-7. Theo dõi Serial Monitor để kiểm tra trạng thái khởi động và kết nối mạng.
+Tệp `.gitignore` ở thư mục gốc đã tự động loại trừ các tệp nặng và nhạy cảm:
+- `server/.env` (chứa mật khẩu quản trị, khóa thiết bị và Ngrok Authtoken)
+- `server/node_modules/` và `server/data/*.db*`
+- `mobile-app/build/`, `mobile-app/.dart_tool/`, `mobile-app/android/.gradle/`
+- `firmware/**/build/`
 
-Khi cấu hình Wi-Fi lần đầu, firmware sử dụng WiFiManager với tên mạng cấu hình `BE_CA_IOT`.
-
-### 5. Vận hành hệ thống
-
-Sau khi ESP32 kết nối thành công:
-
-* Kiểm tra dữ liệu cảm biến trên giao diện web.
-* Thử bật/tắt máy bơm và đèn.
-* Kiểm tra chế độ hoạt động và lịch chiếu sáng.
-* Theo dõi trạng thái kết nối và quá trình đồng bộ dữ liệu.
-
-Chỉ thử nghiệm thiết bị chấp hành sau khi đã kiểm tra nguồn cấp, mạch driver và các điều kiện an toàn điện.
-
-## 🔄 Cập nhật firmware OTA
-
-Firmware hỗ trợ nhận đường dẫn firmware mới thông qua cấu hình trên Firebase và thực hiện cập nhật qua mạng.
-
-Quy trình tổng quát:
-
-1. Chuẩn bị firmware tương thích với phần cứng.
-2. Đưa firmware lên địa chỉ có thể tải xuống.
-3. Cấu hình đường dẫn OTA theo cơ chế được triển khai trong mã nguồn.
-4. Theo dõi tiến trình cập nhật trên giao diện web hoặc LCD.
-5. Kiểm tra trạng thái thiết bị sau khi cập nhật.
-
-Không ngắt nguồn ESP32 trong quá trình cập nhật. Chỉ sử dụng firmware đúng phiên bản và đúng phần cứng.
-
-## 🤖 Phân tích dữ liệu bằng AI
-
-Giao diện web tích hợp khu vực trợ lý AI sử dụng Groq API và mô hình Llama 3.3.
-
-Chức năng này hướng đến việc hỗ trợ người dùng tìm hiểu các thông số và tình trạng bể cá dựa trên dữ liệu được cung cấp. Đây là thành phần hỗ trợ phân tích trên giao diện web, không đồng nghĩa với việc ESP32 đang chạy mô hình AI trực tiếp.
-
-Để sử dụng, cần cấu hình API key theo hướng dẫn trên giao diện. Không đưa API key bí mật vào mã nguồn công khai hoặc chia sẻ trong repository.
-
-## 🎯 Mục tiêu và ý nghĩa
-
-Dự án được xây dựng nhằm:
-
-* Ứng dụng IoT vào giám sát và quản lý bể cá.
-* Tự động hóa một số thao tác chăm sóc bể cá.
-* Hỗ trợ người dùng theo dõi chất lượng nước và trạng thái thiết bị từ xa.
-* Thực hành tích hợp vi điều khiển, cảm biến, cơ sở dữ liệu đám mây và giao diện web.
-* Tìm hiểu cơ chế cập nhật firmware từ xa và xử lý khi mất kết nối mạng.
-
-## 🔧 Hướng phát triển
-
-* Hiệu chuẩn cảm biến để cải thiện độ tin cậy của dữ liệu.
-* Bổ sung biểu đồ lịch sử và thống kê chất lượng nước.
-* Cải thiện cảnh báo khi các thông số vượt ngưỡng cấu hình.
-* Tăng cường bảo mật cho kết nối và cơ sở dữ liệu.
-* Hoàn thiện cơ chế lưu trữ dữ liệu khi mất mạng.
-* Phát triển thêm các chức năng phân tích dữ liệu nhằm hỗ trợ chăm sóc bể cá.
-
-## 👨‍💻 Tác giả
-
-**Ngô Bỉnh Hoàng**
-
-GitHub: [@hoangngo2464-lgtm](https://github.com/hoangngo2464-lgtm)
