@@ -1,0 +1,16 @@
+{
+  "name": "beca-iot-server",
+  "version": "5.0.0",
+  "description": "BECA Smart Aquarium Self-Hosted IoT Server (Express + WebSocket + Native SQLite + Firebase Sync Bridge)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "dependencies": {
+    "@ngrok/ngrok": "^1.8.1",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}

@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BECA Local Server — Quản trị Lưu trữ SQLite &amp; API</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --card: #FFFFFF;
+      --primary: #2563EB;
+      --primary-hover: #1D4ED8;
+      --primary-soft: #EFF6FF;
+      --success: #16A34A;
+      --success-soft: #F0FDF4;
+      --warning: #B45309;
+      --warning-soft: #FFFBEB;
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --sans: 'Inter', -apple-system, sans-serif;
+      --mono: 'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .topbar {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .mark {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: var(--text); color: #FFF; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; font-size: 13px;
+    }
+    .container { max-width: 1240px; margin: 0 auto; padding: 24px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; margin-top: 16px; }
+    @media (max-width: 960px) {
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 540px) {
+      .grid-4 { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 1px 2px rgba(15,23,42,0.04);
+    }
+    .stat-card { padding: 16px 18px; }
+    .stat-label { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+    .stat-val {
+      font-size: 25px; font-weight: 700; margin-top: 6px;
+      font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+    }
+    .stat-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .card-head {
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .card-title { font-size: 14px; font-weight: 600; }
+    .card-body { padding: 18px; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      height: 34px; padding: 0 13px; border-radius: 8px;
+      border: 1px solid var(--border); background: #FFF; color: var(--text);
+      font-size: 13px; font-weight: 500; cursor: pointer; text-decoration: none;
+      transition: all 0.15s;
+    }
+    .btn:hover { background: #F1F5F9; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #FFF; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 600;
+    }
+    .pill.ok { background: var(--success-soft); color: var(--success); border: 1px solid #BBF7D0; }
+    .pill.warn { background: var(--warning-soft); color: var(--warning); border: 1px solid #FDE68A; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th {
+      text-align: left; padding: 9px 14px; background: #F8FAFC;
+      border-bottom: 1px solid var(--border); color: var(--muted); font-weight: 600;
+    }
+    td { padding: 9px 14px; border-bottom: 1px solid var(--border); }
+    pre {
+      background: #0F172A; color: #E2E8F0; padding: 12px 14px;
+      border-radius: 8px; font-family: var(--mono); font-size: 12px; overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">DB</div>
+      <div>
+        <div style="font-weight:700;font-size:15px">BECA Self-Hosted IoT Server</div>
+        <div style="font-size:12px;color:var(--muted)">Node.js + Express + WebSocket + Native SQLite Storage</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span class="pill warn" id="espBadge"><span class="dot"></span><span id="espText">ESP32 Offline</span></span>
+      <span class="pill ok" id="wsBadge"><span class="dot"></span><span id="wsText">Connecting WS...</span></span>
+      <button type="button" class="btn" id="setKeyBtn">Mật khẩu Server</button>
+      <a href="/dashboard" class="btn btn-primary">Mở BECA Web Dashboard</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 4 KPI Cards -->
+    <div class="grid-4">
+      <div class="card stat-card">
+        <div class="stat-label">Dung lượng tệp SQLite</div>
+        <div class="stat-val mono" id="stDbSize">-- KB</div>
+        <div class="stat-sub mono" id="stDbPath">data/beca.db</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">Tổng mẫu cảm biến đã lưu</div>
+        <div class="stat-val mono" id="stHistCount">0</div>
+        <div class="stat-sub">Bảng <code class="mono">sensor_history</code></div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">Kết nối WebSocket trực tuyến</div>
+        <div class="stat-val mono" id="stWsClients">0</div>
+        <div class="stat-sub">Uptime: <span class="mono" id="stUptime">0s</span></div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">Cầu nối sao lưu Firebase</div>
+        <div class="stat-val" id="stBridgeState" style="font-size:20px">--</div>
+        <div class="stat-sub" id="stBridgeTime">Chưa đồng bộ</div>
+      </div>
+    </div>
+
+    <!-- Action Toolbar -->
+    <div class="card" style="margin-top:16px">
+      <div class="card-body" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div>
+          <div style="font-weight:600">Công cụ quản lý &amp; Sao lưu dữ liệu</div>
+          <div style="font-size:12.5px;color:var(--muted)" id="actionStatusMsg">
+            Dữ liệu được lưu vĩnh viễn vào ổ cứng máy chủ tại <code class="mono">D:\HOANG\IOT\beca\server\data\beca.db</code>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-primary" id="pullFirebaseBtn">Đồng bộ Firebase về SQLite ngay</button>
+          <button type="button" class="btn" id="toggleBridgeBtn">Tắt/Bật Auto-Sync</button>
+          <button type="button" class="btn" id="simPushBtn">Ghi thử 1 mẫu đo</button>
+          <a href="/api/export/csv" class="btn">Xuất CSV</a>
+          <a href="/api/export/sqlite" class="btn">Tải file beca.db</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Bảng dữ liệu sensor_history trong SQLite -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">12 bản ghi mới nhất trong bảng SQLite <code class="mono">sensor_history</code></span>
+          <button type="button" class="btn" id="refreshTableBtn" style="height:28px;font-size:12px">Làm mới</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Thời điểm</th>
+                <th>TDS (ppm)</th>
+                <th>Độ đục (%)</th>
+                <th>Bơm / Đèn</th>
+                <th>Nguồn lưu</th>
+              </tr>
+            </thead>
+            <tbody id="historyTbody">
+              <tr><td colspan="5" style="text-align:center;padding:24px;color:var(--muted)">Đang tải dữ liệu SQLite...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Trạng thái Realtime & Danh sách API cho ESP32 / App -->
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Bản ghi <code class="mono">realtime_state</code> hiện tại</span>
+          </div>
+          <div class="card-body">
+            <pre id="realtimeJsonBox">{}</pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Các cổng giao tiếp (Endpoints) cho ESP32 &amp; Web/App</span>
+          </div>
+          <div class="card-body" style="display:flex;flex-direction:column;gap:8px;font-size:12.5px">
+            <div><strong>1. Chuẩn REST API mới:</strong></div>
+            <pre>GET / PUT   /api/realtime
+GET / PATCH /api/config
+GET / POST  /api/history?day=YYYY-MM-DD
+WS          ws://&lt;IP_SERVER&gt;:4000/ws</pre>
+            <div style="margin-top:4px"><strong>2. Chuẩn tương thích thẳng ESP32 (thay FB_HOST):</strong></div>
+            <pre>PUT http://&lt;IP_SERVER&gt;:4000/realtime.json
+GET http://&lt;IP_SERVER&gt;:4000/config.json
+PUT http://&lt;IP_SERVER&gt;:4000/History/&lt;ts&gt;.json</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cấu trúc 4 bảng SQL thực tế trong SQLite (sqlite_master) -->
+    <div class="card" id="sqlSchemaSection" style="margin-top:16px">
+      <div class="card-head">
+        <div>
+          <span class="card-title">Lược đồ Cấu trúc 4 Bảng CSDL Quan hệ SQLite (<code class="mono">sqlite_master</code>)</span>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px" id="sqlEngineInfo">Đang kiểm tra engine SQLite...</div>
+        </div>
+        <span class="pill ok"><span class="dot"></span><span>PRAGMA journal_mode = WAL</span></span>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Tên bảng SQL</th>
+              <th>Số bản ghi hiện lưu</th>
+              <th>Khóa chính (PK)</th>
+              <th>Danh sách các cột dữ liệu (Columns &amp; Data Types)</th>
+            </tr>
+          </thead>
+          <tbody id="sqlSchemaTbody">
+            <tr><td colspan="4" style="padding:18px;text-align:center;color:var(--muted)">Đang tải cấu trúc bảng...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let bridgeEnabled = false;
+    let apiKey = localStorage.getItem('beca_server_key') || '';
+    let activeWs = null;
+
+    function authHeaders(extra = {}) {
+      const h = { 'ngrok-skip-browser-warning': 'true', ...extra };
+      if (apiKey) h['X-BECA-KEY'] = apiKey;
+      return h;
+    }
+
+    function promptForKey(reason) {
+      const entered = window.prompt(reason || 'Nhập mật khẩu quản trị BECA Server (API_SECRET_TOKEN):', apiKey);
+      if (entered !== null && entered.trim()) {
+        apiKey = entered.trim();
+        localStorage.setItem('beca_server_key', apiKey);
+        if (activeWs) { try { activeWs.close(); } catch (_) {} }
+        connectWs();
+        loadHealthAndHistory();
+      }
+    }
+
+    document.getElementById('setKeyBtn').addEventListener('click', () => {
+      promptForKey('Cập nhật mật khẩu quản trị BECA Server (mặc định trong file .env là beca2026):');
+    });
+
+    async function loadHealthAndHistory() {
+      try {
+        const hRes = await fetch('/api/health', { headers: authHeaders() });
+        const health = await hRes.json();
+
+        const espBadge = document.getElementById('espBadge');
+        const espText = document.getElementById('espText');
+        if (health.esp32Online) {
+          espBadge.className = 'pill ok';
+          espText.textContent = 'ESP32 WS Online';
+        } else {
+          espBadge.className = 'pill warn';
+          espText.textContent = 'ESP32 Offline';
+        }
+
+        if (health.ngrokUrl) {
+          document.getElementById('actionStatusMsg').innerHTML =
+            `Đường hầm Ngrok đang chạy: <a href="${health.ngrokUrl}/dashboard" target="_blank" class="mono" style="color:var(--primary);font-weight:600">${health.ngrokUrl}/dashboard</a> · SQLite: <code class="mono">data/beca.db</code>`;
+        }
+
+        document.getElementById('stDbSize').textContent = health.storage.dbSizeKB + ' KB';
+        document.getElementById('stHistCount').textContent = health.storage.totalHistoryRecords.toLocaleString('vi-VN');
+        document.getElementById('stWsClients').textContent = `${health.wsClients} (ESP32: ${health.wsDevices || 0})`;
+        document.getElementById('stUptime').textContent = health.uptimeSec + 's';
+
+        bridgeEnabled = health.firebaseBridge.enabled;
+        document.getElementById('stBridgeState').textContent = bridgeEnabled ? 'Đang bật (Auto)' : 'Server độc lập';
+        document.getElementById('stBridgeState').style.color = bridgeEnabled ? 'var(--success)' : 'var(--primary)';
+        document.getElementById('stBridgeTime').textContent = health.firebaseBridge.lastSyncAt
+          ? 'Đồng bộ cuối: ' + new Date(health.firebaseBridge.lastSyncAt).toLocaleTimeString('vi-VN')
+          : 'Không phụ thuộc Firebase';
+
+        if (health.requiresAuth && !apiKey) {
+          promptForKey('Server đã bật bảo mật. Nhập mật khẩu quản trị (API_SECRET_TOKEN) để xem dữ liệu:');
+          if (!apiKey) return;
+        }
+
+        const [histRes, rtRes, schRes] = await Promise.all([
+          fetch('/api/history?limit=12', { headers: authHeaders() }),
+          fetch('/api/realtime', { headers: authHeaders() }),
+          fetch('/api/sql-schema', { headers: authHeaders() })
+        ]);
+        if (histRes.status === 401 || rtRes.status === 401) {
+          document.getElementById('actionStatusMsg').textContent = 'Sai mật khẩu bảo mật Server! Bấm nút "Mật khẩu Server" ở góc trên bên phải để nhập lại.';
+          return;
+        }
+        const hist = await histRes.json();
+        const rt = await rtRes.json();
+        const sch = await schRes.json();
+
+        if (sch && Array.isArray(sch.tables)) {
+          document.getElementById('sqlEngineInfo').textContent =
+            `Engine: ${sch.engine} · Tệp vật lý: ${sch.dbPath}`;
+          document.getElementById('sqlSchemaTbody').innerHTML = sch.tables.map(t => {
+            const pks = t.columns.filter(c => c.pk).map(c => c.name).join(', ') || '--';
+            const cols = t.columns.map(c => `${c.name} (${c.type})`).join(', ');
+            return `<tr>
+              <td class="mono"><strong>${t.name}</strong></td>
+              <td class="mono"><strong>${t.rowCount.toLocaleString('vi-VN')}</strong> dòng</td>
+              <td class="mono" style="color:var(--primary)">${pks}</td>
+              <td class="mono" style="font-size:11.5px;color:var(--muted)">${cols}</td>
+            </tr>`;
+          }).join('');
+        }
+
+        document.getElementById('realtimeJsonBox').textContent = JSON.stringify(rt, null, 2);
+
+        const rows = (hist.entries || []).slice().reverse();
+        const tbody = document.getElementById('historyTbody');
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:22px;color:var(--muted)">Chưa có bản ghi nào trong SQLite. Bấm "Đồng bộ Firebase" hoặc "Ghi thử 1 mẫu đo".</td></tr>';
+        } else {
+          tbody.innerHTML = rows.map(r => {
+            const dt = r.ts ? new Date(r.ts * 1000).toLocaleString('vi-VN') : r.t;
+            return `<tr>
+              <td class="mono">${dt}</td>
+              <td class="mono"><strong>${Math.round(r.tds)}</strong> ppm</td>
+              <td class="mono"><strong>${Math.round(r.turb)}</strong>%</td>
+              <td class="mono">${r.pump ? 'ON' : 'OFF'} / ${r.light ? 'ON' : 'OFF'}</td>
+              <td><span class="mono" style="font-size:11px;color:var(--muted)">${r.source}</span></td>
+            </tr>`;
+          }).join('');
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // Kết nối WebSocket trực tiếp với Server kèm khóa bảo mật
+    function connectWs() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const qs = new URLSearchParams({ role: 'client', key: apiKey });
+      const ws = new WebSocket(`${proto}//${location.host}/ws?${qs.toString()}`);
+      activeWs = ws;
+      const badge = document.getElementById('wsBadge');
+      const txt = document.getElementById('wsText');
+
+      ws.onopen = () => {
+        badge.className = 'pill ok';
+        txt.textContent = 'WebSocket Live';
+        loadHealthAndHistory();
+      };
+      ws.onmessage = () => {
+        loadHealthAndHistory();
+      };
+      ws.onclose = (ev) => {
+        badge.className = 'pill warn';
+        txt.textContent = ev.code === 4001 ? 'Cần mật khẩu' : 'Reconnecting...';
+        if (ev.code !== 4001) setTimeout(connectWs, 2500);
+      };
+    }
+
+    document.getElementById('pullFirebaseBtn').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Đang kéo dữ liệu...';
+      try {
+        const res = await fetch('/api/sync/pull', { method: 'POST', headers: authHeaders() });
+        const data = await res.json();
+        document.getElementById('actionStatusMsg').textContent =
+          `Đã đồng bộ thành công! Tổng số bản ghi trong SQLite hiện tại: ${data.storage.totalHistoryRecords} mẫu (${data.storage.dbSizeKB} KB).`;
+        await loadHealthAndHistory();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Đồng bộ Firebase về SQLite ngay';
+      }
+    });
+
+    document.getElementById('toggleBridgeBtn').addEventListener('click', async () => {
+      await fetch('/api/sync/toggle', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ enabled: !bridgeEnabled })
+      });
+      await loadHealthAndHistory();
+    });
+
+    document.getElementById('simPushBtn').addEventListener('click', async () => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const sample = {
+        TDS: Math.round(210 + Math.random() * 60),
+        Turbidity: Math.round(14 + Math.random() * 12),
+        PumpStatus: false,
+        LightStatus: true,
+        ControlMode: 0,
+        LightMode: 0,
+        sensorOk: true,
+        offline: false,
+        Timestamp: nowSec
+      };
+      await fetch('/api/realtime', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(sample)
+      });
+      await fetch('/api/history', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          ts: nowSec,
+          tds: sample.TDS,
+          turb: sample.Turbidity,
+          pump: sample.PumpStatus,
+          light: sample.LightStatus
+        })
+      });
+      document.getElementById('actionStatusMsg').textContent =
+        `Đã ghi trực tiếp mẫu đo mới (TDS=${sample.TDS} ppm, Độ đục=${sample.Turbidity}%) vào SQLite!`;
+      await loadHealthAndHistory();
+    });
+
+    document.getElementById('refreshTableBtn').addEventListener('click', loadHealthAndHistory);
+
+    loadHealthAndHistory();
+    connectWs();
+    setInterval(loadHealthAndHistory, 5000);
+  </script>
+</body>
+</html>
+
