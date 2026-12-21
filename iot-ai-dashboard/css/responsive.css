@@ -1,0 +1,119 @@
+/* ==========================================================================
+   BECA IoT & AI Dashboard — Responsive Breakpoints (responsive.css)
+   Targets: 1440px (Desktop), 1366px (Laptop), 768px (Tablet), 375px (Mobile)
+   ========================================================================== */
+
+.mobile-menu-trigger {
+  display: none;
+}
+
+/* Laptop (<= 1366px) */
+@media (max-width: 1366px) {
+  .content-container {
+    padding: 20px;
+  }
+  .grid-main-aside {
+    grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  }
+}
+
+/* Small Laptop / Large Tablet (<= 1100px) */
+@media (max-width: 1100px) {
+  .grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .grid-main-aside,
+  .grid-aside-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Tablet & Mobile Drawer Mode (<= 860px) */
+@media (max-width: 860px) {
+  .sidebar {
+    transform: translateX(-100%);
+    width: var(--sidebar-width) !important;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .sidebar.drawer-open {
+    transform: translateX(0);
+  }
+
+  /* Restore labels inside mobile drawer even if desktop was collapsed */
+  .app-shell.sidebar-collapsed .brand-text,
+  .app-shell.sidebar-collapsed .nav-label,
+  .app-shell.sidebar-collapsed .nav-badge,
+  .app-shell.sidebar-collapsed .nav-section-label,
+  .app-shell.sidebar-collapsed .sidebar-meta {
+    display: flex;
+  }
+
+  .app-shell.sidebar-collapsed .nav-btn {
+    justify-content: flex-start;
+    padding: 9px 12px;
+  }
+
+  .main-area,
+  .app-shell.sidebar-collapsed .main-area {
+    margin-left: 0;
+  }
+
+  .mobile-menu-trigger {
+    display: inline-flex;
+  }
+
+  .desktop-collapse-trigger {
+    display: none;
+  }
+
+  .topbar {
+    padding: 0 16px;
+  }
+
+  .topbar-clock {
+    display: none;
+  }
+
+  .grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Mobile (<= 560px / 375px) */
+@media (max-width: 560px) {
+  .content-container {
+    padding: 14px;
+  }
+
+  .grid-4,
+  .grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stat-value {
+    font-size: 22px;
+  }
+
+  .card-header,
+  .card-body {
+    padding: 14px;
+  }
+
+  .page-heading h1 {
+    font-size: 18px;
+  }
+
+  .user-name-label {
+    display: none;
+  }
+
+  .dropdown-menu {
+    right: -8px;
+    min-width: 240px;
+  }
+}
+

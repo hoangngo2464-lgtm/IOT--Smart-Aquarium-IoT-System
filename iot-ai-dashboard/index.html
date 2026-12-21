@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BECA Console — Smart Aquarium IoT &amp; AI Dashboard</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+  <link rel="stylesheet" href="./css/responsive.css" />
+
+  <!-- External Libraries (CDN): Chart.js & Lucide Icons -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- Mobile Drawer Backdrop -->
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+    <!-- ====================================================================
+         1. LEFT SIDEBAR NAVIGATION
+         ==================================================================== -->
+    <aside class="sidebar" id="sidebar" aria-label="Điều hướng chính">
+      <div class="sidebar-brand">
+        <a href="#dashboard" class="brand-link" data-nav="dashboard">
+          <div class="brand-mark">BC</div>
+          <div class="brand-text">
+            <span class="brand-name">BECA Console</span>
+            <span class="brand-sub">Aquarium IoT &amp; AI v5.0</span>
+          </div>
+        </a>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Điều hành</div>
+        <button type="button" class="nav-btn active" data-page="dashboard">
+          <i data-lucide="layout-dashboard"></i>
+          <span class="nav-label">Dashboard</span>
+        </button>
+        <button type="button" class="nav-btn" data-page="devices">
+          <i data-lucide="cpu"></i>
+          <span class="nav-label">Device Management</span>
+          <span class="nav-badge" id="navDeviceCount">0</span>
+        </button>
+        <button type="button" class="nav-btn" data-page="ota">
+          <i data-lucide="download-cloud"></i>
+          <span class="nav-label">OTA Firmware</span>
+          <span class="nav-badge mono" id="navOtaVerBadge">v--</span>
+        </button>
+        <button type="button" class="nav-btn" data-page="monitoring">
+          <i data-lucide="activity"></i>
+          <span class="nav-label">Real-time Monitoring</span>
+        </button>
+
+        <div class="nav-section-label">Phân tích &amp; Nhật ký</div>
+        <button type="button" class="nav-btn" data-page="ai">
+          <i data-lucide="sparkles"></i>
+          <span class="nav-label">AI Model Monitoring</span>
+        </button>
+        <button type="button" class="nav-btn" data-page="analytics">
+          <i data-lucide="bar-chart-3"></i>
+          <span class="nav-label">Data Analytics</span>
+        </button>
+        <button type="button" class="nav-btn" data-page="events">
+          <i data-lucide="clock"></i>
+          <span class="nav-label">Event History</span>
+          <span class="nav-badge" id="navEventCount">0</span>
+        </button>
+
+        <div class="nav-section-label">Hệ thống</div>
+        <button type="button" class="nav-btn" data-page="settings">
+          <i data-lucide="settings"></i>
+          <span class="nav-label">Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-meta">
+          <span>Firebase RTDB</span>
+          <span class="badge badge-neutral" id="sidebarFbBadge">Connecting</span>
+        </div>
+        <div class="sidebar-meta">
+          <span>ESP32 Node</span>
+          <span class="mono" id="sidebarEspSync">--:--:--</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ====================================================================
+         2. MAIN AREA (TOPBAR + CONTENT VIEWS)
+         ==================================================================== -->
+    <div class="main-area">
+      <!-- Top Navigation Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-btn mobile-menu-trigger" id="mobileMenuBtn" title="Mở menu">
+            <i data-lucide="menu"></i>
+          </button>
+          <button type="button" class="icon-btn desktop-collapse-trigger" id="collapseSidebarBtn" title="Thu gọn / Mở rộng Sidebar">
+            <i data-lucide="panel-left"></i>
+          </button>
+
+          <div class="breadcrumb-wrap">
+            <div class="breadcrumb">
+              <span>BECA System</span>
+              <span class="breadcrumb-sep">/</span>
+              <span id="breadcrumbCurrent">Dashboard</span>
+            </div>
+            <div class="topbar-title" id="topbarPageTitle">Dashboard Overview</div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <!-- System Connection Status -->
+          <span class="badge badge-neutral" id="topbarConnBadge">
+            <span class="status-dot"></span>
+            <span id="topbarConnText">Initializing...</span>
+          </span>
+
+          <!-- Current Time -->
+          <div class="topbar-clock" id="topbarClock">--:--:--</div>
+
+          <!-- Notification Dropdown -->
+          <div class="dropdown" id="notifDropdownWrap">
+            <button type="button" class="icon-btn" id="notifTriggerBtn" title="Thông báo hệ thống">
+              <i data-lucide="bell"></i>
+              <span class="notif-dot" id="notifUnreadDot" style="display:none"></span>
+            </button>
+            <div class="dropdown-menu" id="notifDropdownMenu" style="width:320px">
+              <div class="dropdown-header">
+                <span>Thông báo gần đây</span>
+                <button type="button" class="btn btn-sm" id="markNotifReadBtn">Đã đọc</button>
+              </div>
+              <div id="notifDropdownList" style="max-height:260px;overflow-y:auto"></div>
+              <div style="padding:8px 12px;border-top:1px solid var(--border);background:#F8FAFC">
+                <button type="button" class="btn btn-sm" style="width:100%" id="viewAllEventsFromNotif">Xem toàn bộ Event History</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- User Profile Dropdown -->
+          <div class="dropdown" id="userDropdownWrap">
+            <button type="button" class="user-trigger" id="userTriggerBtn">
+              <span class="avatar" id="topbarUserInitials">NH</span>
+              <span class="user-name-label" id="topbarUserName" style="font-size:12.5px;font-weight:500">Ngô Bỉnh Hoàng</span>
+            </button>
+            <div class="dropdown-menu" id="userDropdownMenu">
+              <div class="dropdown-header">
+                <div>
+                  <div id="menuProfileName" style="font-weight:600">Ngô Bỉnh Hoàng</div>
+                  <div id="menuProfileRole" style="font-size:11.5px;color:var(--text-secondary);font-weight:400">System Administrator</div>
+                </div>
+              </div>
+              <button type="button" class="dropdown-item" data-goto-page="settings">
+                <span>Hồ sơ &amp; Cài đặt hệ thống</span>
+              </button>
+              <button type="button" class="dropdown-item" data-goto-page="devices">
+                <span>Quản lý phần cứng ESP32</span>
+              </button>
+              <button type="button" class="dropdown-item" id="exportQuickCsvMenuBtn">
+                <span>Xuất báo cáo CSV</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- ==================================================================
+           3. MAIN CONTENT VIEWS
+           ================================================================== -->
+      <main class="content-container">
+
+        <!-- ────────────────────────────────────────────────────────────────
+             PAGE 1: DASHBOARD OVERVIEW
+             ──────────────────────────────────────────────────────────────── -->
+        <section id="page-dashboard" class="page-view active">
+          <div class="page-header">
+            <div class="page-heading">
+              <h1>Dashboard Overview</h1>
+              <p>Tổng quan hệ thống bể cá thông minh BECA, trạng thái phần cứng ESP32 và luồng dữ liệu Firebase thời gian thực.</p>
+            </div>
+            <div class="page-actions">
+              <span class="source-tag real" id="dashSourceBadge">FIREBASE RTDB</span>
+              <button type="button" class="btn" id="dashRefreshBtn">Đồng bộ ngay</button>
+            </div>
+          </div>
+
+          <!-- 4.1 Statistics Cards -->
+          <div class="grid-4">
+            <div class="stat-card">
+              <div class="stat-top">
+                <span class="stat-label">Total Devices</span>
+                <span class="stat-icon primary"><i data-lucide="layers"></i></span>
+              </div>
+              <div class="stat-value-row">
+                <span class="stat-value" id="statTotalDevices">0</span>
+                <span class="stat-delta neutral" id="statTotalDelta">ESP32 Bus</span>
+              </div>
+              <div class="stat-desc" id="statTotalDesc">Cảm biến, cơ cấu chấp hành &amp; MCU</div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-top">
+                <span class="stat-label">Online Devices</span>
+                <span class="stat-icon success"><i data-lucide="wifi"></i></span>
+              </div>
+              <div class="stat-value-row">
+                <span class="stat-value" id="statOnlineDevices">0</span>
+                <span class="stat-delta up" id="statOnlinePct">0%</span>
+              </div>
+              <div class="stat-desc" id="statOnlineDesc">Đang phản hồi dữ liệu ổn định</div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-top">
+                <span class="stat-label">Offline Devices</span>
+                <span class="stat-icon danger"><i data-lucide="wifi-off"></i></span>
+              </div>
+              <div class="stat-value-row">
+                <span class="stat-value" id="statOfflineDevices">0</span>
+                <span class="stat-delta neutral" id="statOfflinePct">0%</span>
+              </div>
+              <div class="stat-desc" id="statOfflineDesc">Mất kết nối hoặc vượt chu kỳ watchdog</div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-top">
+                <span class="stat-label">Total Events</span>
+                <span class="stat-icon warning"><i data-lucide="bell"></i></span>
+              </div>
+              <div class="stat-value-row">
+                <span class="stat-value" id="statTotalEvents">0</span>
+                <span class="stat-delta neutral" id="statWarnCount">0 cảnh báo</span>
+              </div>
+              <div class="stat-desc">Sự kiện kết nối, cảm biến &amp; phân tích AI</div>
+            </div>
+          </div>
+
+          <!-- Live Aquarium Telemetry Strip + Quick Actuator Control -->
+          <div class="grid-3 mt-16">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title">Chất lượng nước trực tiếp</span>
+                  <span class="card-subtitle">Đọc từ nhánh /realtime (chu kỳ 2s)</span>
+                </div>
+                <span class="badge badge-neutral" id="dashWaterQualityBadge">--</span>
+              </div>
+              <div class="card-body">
+                <div class="grid-2">
+                  <div>
+                    <div class="stat-label">TDS (GPIO 34)</div>
+                    <div class="stat-value-row" style="margin-top:4px">
+                      <span class="stat-value" id="dashTdsValue">---</span>
+                      <span class="stat-unit">ppm</span>
+                    </div>
+                    <div class="stat-desc">Ngưỡng: <span class="mono" id="dashTdsTh">350</span> ppm</div>
+                  </div>
+                  <div>
+                    <div class="stat-label">Độ đục (GPIO 35)</div>
+                    <div class="stat-value-row" style="margin-top:4px">
+                      <span class="stat-value" id="dashTurbValue">---</span>
+                      <span class="stat-unit">%</span>
+                    </div>
+                    <div class="stat-desc">Ngưỡng: <span class="mono" id="dashTurbTh">40</span>%</div>
+                  </div>
+                </div>
+                <div class="mt-16">
+                  <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px">
+                    <span style="color:var(--text-secondary)">Chỉ số chất lượng tổng hợp</span>
+                    <span class="mono" id="dashWaterScorePct">--%</span>
+                  </div>
+                  <div class="progress-track">
+                    <div class="progress-fill success" id="dashWaterScoreBar" style="width:0%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title">Điều khiển nhanh cơ cấu chấp hành</span>
+                  <span class="card-subtitle">Đồng bộ hai chiều qua /config</span>
+                </div>
+              </div>
+              <div class="card-body stack-md">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                    <span style="font-size:13px;font-weight:500">Máy bơm lọc (GPIO 25)</span>
+                    <span class="badge badge-neutral" id="dashPumpStateBadge">OFF</span>
+                  </div>
+                  <div class="segmented" style="width:100%" id="dashPumpSeg">
+                    <button type="button" class="seg-btn" style="flex:1" data-pump-mode="0">Auto</button>
+                    <button type="button" class="seg-btn" style="flex:1" data-pump-mode="1">Bật (ON)</button>
+                    <button type="button" class="seg-btn" style="flex:1" data-pump-mode="2">Tắt (OFF)</button>
+                  </div>
+                </div>
+
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                    <span style="font-size:13px;font-weight:500">Đèn chiếu sáng (GPIO 26)</span>
+                    <span class="badge badge-neutral" id="dashLightStateBadge">OFF</span>
+                  </div>
+                  <div class="segmented" style="width:100%" id="dashLightSeg">
+                    <button type="button" class="seg-btn" style="flex:1" data-light-mode="0">Theo lịch</button>
+                    <button type="button" class="seg-btn" style="flex:1" data-light-mode="1">Bật (ON)</button>
+                    <button type="button" class="seg-btn" style="flex:1" data-light-mode="2">Tắt (OFF)</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4.2 Device Status Overview (Doughnut) -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title">Device Status Overview</span>
+                  <span class="card-subtitle">Tỷ lệ trạng thái thiết bị toàn mạng</span>
+                </div>
+              </div>
+              <div class="card-body" style="display:flex;align-items:center;gap:16px">
+                <div style="width:130px;height:130px;position:relative;flex-shrink:0">
+                  <canvas id="deviceStatusDoughnut"></canvas>
+                </div>
+                <div class="kv-list" style="flex:1" id="deviceStatusLegend"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4.3 Real-time Data Chart & 4.4 Recent Events -->
+          <div class="grid-main-aside mt-16">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title">Real-time Sensor Telemetry</span>
+                  <span class="card-subtitle">Biểu đồ đa kênh TDS (ppm) và Độ đục (%) từ Firebase /History</span>
+                </div>
+                <div class="segmented" id="dashChartRangeSeg">
+                  <button type="button" class="seg-btn" data-range="1h">1 Hour</button>
+                  <button type="button" class="seg-btn" data-range="6h">6 Hours</button>
+                  <button type="button" class="seg-btn active" data-range="24h">24 Hours</button>
+                  <button type="button" class="seg-btn" data-range="7d">7 Days</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="chart-box">
+                  <canvas id="dashMainLineChart"></canvas>
+                </div>
+              </div>
+              <div class="card-footer">
+                <span id="dashChartFooterInfo">Đang tải chuỗi thời gian...</span>
+                <button type="button" class="btn btn-sm" data-goto-page="analytics">Mở thanh trượt lịch sử ngày</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title">Recent Events</span>
+                  <span class="card-subtitle">Nhật ký kết nối, ngưỡng cảm biến &amp; AI</span>
+                </div>
+                <button type="button" class="btn btn-sm" data-goto-page="events">Tất cả</button>
+              </div>
+              <div class="card-body no-pad">
+                <div id="dashRecentEventsList" style="max-height:310px;overflow-y:auto"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ────────────────────────────────────────────────────────────────
+             PAGE 2: DEVICE MANAGEMENT
+             ──────────────────────────────────────────────────────────────── -->
+        <section id="page-devices" class="page-view">
+          <div class="page-header">
+            <div class="page-heading">
+              <h1>Device Management</h1>
+              <p>Quản lý danh sách phần cứng ESP32, đầu đo cảm biến, cơ cấu chấp hành và cập nhật Firmware OTA.</p>
+            </div>
+            <div class="page-actions">
+              <button type="button" class="btn btn-primary" id="openAddDeviceModalBtn">Thêm thiết bị</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="toolbar" style="width:100%">
+                <div class="toolbar-group">
+                  <input type="search" class="input" id="deviceSearchInput" placeholder="Tìm theo ID, tên, IP, loại..." style="width:240px" />
+                  <select class="select" id="deviceStatusFilter">
+                    <option value="all">Tất cả trạng thái</option>
+                    <option value="online">Online</option>
+                    <option value="warning">Warning</option>
+                    <option value="offline">Offline</option>
+                    <option value="error">Error</option>
+                  </select>
+                </div>
+                <div class="toolbar-group">
+                  <span style="font-size:12px;color:var(--text-secondary)" id="deviceCountSummary">0 thiết bị</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card-body no-pad">
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th class="sortable" data-sort="id">Device ID</th>
+                      <th class="sortable" data-sort="name">Device Name</th>
+                      <th class="sortable" data-sort="type">Device Type</th>
+                      <th class="sortable" data-sort="ip">IP / Pin</th>
+                      <th class="sortable" data-sort="status">Connection Status</th>
+                      <th>Nguồn</th>
+                      <th class="sortable" data-sort="lastActive">Last Active</th>
+                      <th style="text-align:right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="deviceTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5.3 Device Detail + OTA Firmware Panel -->
+          <div class="grid-main-aside mt-16">
+            <div class="card" id="deviceDetailCard">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title" id="detailDeviceTitle">Chi tiết thiết bị</span>
+                  <span class="card-subtitle" id="detailDeviceSub">Chọn một thiết bị trong bảng để xem thông số, lịch sử và điều khiển</span>
+                </div>
+                <span class="badge badge-neutral" id="detailDeviceBadge">--</span>
+              </div>
+              <div class="card-body" id="detailDeviceBody"></div>
+            </div>
+
+            <div class="card card-ota-featured">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title" style="color:var(--primary)">ESP32 OTA Firmware Update</span>
+                  <span class="card-subtitle">Nạp chương trình từ xa qua Wi-Fi &amp; Firebase /config</span>
+                </div>
+                <span class="badge badge-primary mono" id="otaCurrentVerBadge">v--</span>
+              </div>
+              <div class="card-body stack-md">
+                <div class="form-group">
+                  <label class="form-label" for="otaVersionInput">Phiên bản mục tiêu</label>
+                  <input type="text" class="input mono" id="otaVersionInput" placeholder="4.5.1" />
+                </div>
+                <div class="form-group">
+                  <div style="display:flex;justify-content:space-between;align-items:center">
+                    <label class="form-label" for="otaUrlInput">Đường dẫn tệp Firmware (.bin HTTPS)</label>
+                    <button type="button" class="btn btn-sm" id="otaQuickFillDevBtn" style="height:22px;font-size:11px">Điền mẫu GitHub</button>
+                  </div>
+                  <input type="url" class="input mono" id="otaUrlInput" placeholder="https://raw.githubusercontent.com/.../beca_4.0.3.ino.bin" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="otaNoteInput">Ghi chú bản phát hành</label>
+                  <input type="text" class="input" id="otaNoteInput" placeholder="Hiệu chuẩn ADC cảm biến TDS" />
+                </div>
+                <div style="padding:10px 12px;background:#F8FAFC;border:1px solid var(--border);border-radius:var(--radius-md)">
+                  <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px">
+                    <span id="otaStatusLabel" style="font-weight:600;color:var(--text-main)">Sẵn sàng cập nhật</span>
+                    <span class="mono" style="font-weight:600;color:var(--primary)" id="otaProgressPct">0%</span>
+                  </div>
+                  <div class="progress-track ota-lg">
+                    <div class="progress-fill" id="otaProgressBar" style="width:0%"></div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px">
+                  <button type="button" class="btn btn-primary btn-ota-cta" style="flex:1" id="triggerOtaBtn">Kích hoạt cập nhật OTA</button>
+                  <button type="button" class="btn" style="height:40px" data-goto-page="ota">Trung tâm OTA</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ────────────────────────────────────────────────────────────────
+             PAGE 2B: DEDICATED OTA FIRMWARE CENTER
+             ──────────────────────────────────────────────────────────────── -->
+        <section id="page-ota" class="page-view">
+          <div class="page-header">
+            <div class="page-heading">
+              <h1>OTA Firmware Deployment Center</h1>
+              <p>Triển khai và giám sát cập nhật phần mềm từ xa (Over-The-Air) cho vi điều khiển ESP32 không cần kết nối cáp USB.</p>
+            </div>
+            <div class="page-actions">
+              <span class="badge badge-neutral" id="otaPageEspStateBadge">Checking ESP32...</span>
+              <button type="button" class="btn" id="otaResetQueueBtn">Đặt lại hàng đợi OTA</button>
+            </div>
+          </div>
+
+          <!-- Hero Firmware Telemetry Banner -->
+          <div class="ota-hero-banner">
+            <div class="ota-hero-main">
+              <span class="ota-hero-kicker">Active Firmware on Board</span>
+              <div style="display:flex;align-items:baseline;gap:10px">
+                <span class="ota-hero-ver" id="otaHeroVersion">v--</span>
+                <span class="badge badge-primary" id="otaHeroPipelineBadge">Idle</span>
+              </div>
+              <span style="font-size:12px;color:var(--text-secondary)">Đồng bộ trực tiếp từ nhánh <code class="mono">/config/otaVersion</code></span>
+            </div>
+
+            <div class="ota-metric-block">
+              <span class="ota-metric-label">Target Architecture</span>
+              <span class="ota-metric-val mono">ESP32-WROOM-32</span>
+              <span style="font-size:11.5px;color:var(--text-secondary)">Dual Partition (OTA_0 / OTA_1)</span>
+            </div>
+
+            <div class="ota-metric-block">
+              <span class="ota-metric-label">Tổng số lần nạp OTA</span>
+              <span class="ota-metric-val mono" id="otaHeroCount">0 lần</span>
+              <span style="font-size:11.5px;color:var(--text-secondary)">Lưu tại <code class="mono">/config/otaUpdateCount</code></span>
+            </div>
+
+            <div class="ota-metric-block">
+              <span class="ota-metric-label">Cơ chế kích hoạt</span>
+              <span class="ota-metric-val">HTTPS Stream</span>
+              <span style="font-size:11.5px;color:var(--text-secondary)">Chu kỳ ESP32 kiểm tra: 5 giây</span>
+            </div>
+          </div>
+
+          <!-- 4-Step Visual Deployment Pipeline -->
+          <div class="card card-ota-featured mt-16">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="card-title" style="color:var(--primary)">Tiến trình Nạp Firmware Trực Tuyến (Live OTA Pipeline)</span>
+                <span class="card-subtitle" id="otaPipelineSubText">Theo dõi phản hồi thời gian thực từ nhánh /ota_status của ESP32</span>
+              </div>
+              <span class="mono" style="font-size:16px;font-weight:700;color:var(--primary)" id="otaCenterProgressPct">0%</span>
+            </div>
+            <div class="card-body">
+              <div class="ota-stepper">
+                <div class="ota-step" id="otaStep1">
+                  <div class="ota-step-head">
+                    <span class="ota-step-title">Khởi tạo lệnh</span>
+                    <span class="ota-step-num">01</span>
+                  </div>
+                  <span class="ota-step-desc">Ghi otaVersion &amp; otaUrl lên Firebase /config</span>
+                </div>
+                <div class="ota-step" id="otaStep2">
+                  <div class="ota-step-head">
+                    <span class="ota-step-title">Tải gói .bin</span>
+                    <span class="ota-step-num">02</span>
+                  </div>
+                  <span class="ota-step-desc">ESP32 phát hiện bản mới &amp; mở luồng HTTPS</span>
+                </div>
+                <div class="ota-step" id="otaStep3">
+                  <div class="ota-step-head">
+                    <span class="ota-step-title">Ghi bộ nhớ Flash</span>
+                    <span class="ota-step-num">03</span>
+                  </div>
+                  <span class="ota-step-desc">Ghi phân vùng OTA kế tiếp &amp; đối chiếu MD5</span>
+                </div>
+                <div class="ota-step" id="otaStep4">
+                  <div class="ota-step-head">
+                    <span class="ota-step-title">Hoàn tất &amp; Reboot</span>
+                    <span class="ota-step-num">04</span>
+                  </div>
+                  <span class="ota-step-desc">ESP32 tự khởi động lại với Firmware mới</span>
+                </div>
+              </div>
+
+              <div class="progress-track ota-lg">
+                <div class="progress-fill" id="otaCenterProgressBar" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Deployment Form + Cloud State & Release History -->
+          <div class="grid-main-aside mt-16">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title">Cấu hình Phát hành Firmware mới</span>
+                  <span class="card-subtitle">Điền phiên bản mục tiêu và đường dẫn trực tiếp tới tệp biên dịch .bin</span>
+                </div>
+                <button type="button" class="btn btn-sm" id="otaPresetGithubBtn">Điền URL GitHub Repo (.bin)</button>
+              </div>
+              <div class="card-body stack-md">
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label class="form-label" for="otaCenterVerInput">Phiên bản mục tiêu (Target Version)</label>
+                    <div style="display:flex;gap:6px">
+                      <input type="text" class="input mono" id="otaCenterVerInput" style="flex:1" placeholder="4.5.1" />
+                      <button type="button" class="btn" id="otaBumpVerBtn" title="Tăng tự động +0.0.1">+0.0.1</button>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="otaCenterNoteInput">Ghi chú thay đổi (Release Note)</label>
+                    <input type="text" class="input" id="otaCenterNoteInput" placeholder="Tối ưu bộ lọc trung vị ADC cảm biến TDS" />
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="otaCenterUrlInput">Đường dẫn tải trực tiếp Firmware (.bin HTTPS URL)</label>
+                  <input type="url" class="input mono" id="otaCenterUrlInput" placeholder="https://raw.githubusercontent.com/hoangngo2464-lgtm/IOT--Smart-Aquarium-IoT-System/main/beca_5.0.0.ino.bin" />
+                  <span class="form-hint">Hỗ trợ link Raw GitHub hoặc GitHub Releases có đuôi <code class="mono">.bin</code> truy cập công khai qua HTTPS.</span>
+                </div>
+
+                <label style="display:flex;align-items:flex-start;gap:8px;padding:11px 13px;background:#F8FAFC;border:1px solid var(--border);border-radius:var(--radius-md);font-size:12.5px;cursor:pointer">
+                  <input type="checkbox" id="otaSafetyConfirmChk" checked style="margin-top:3px" />
+                  <span>Tôi xác nhận tệp <code class="mono">.bin</code> được biên dịch đúng cho board <strong>ESP32</strong> và đảm bảo nguồn cấp ổn định trong suốt quá trình nạp.</span>
+                </label>
+
+                <div style="display:flex;gap:10px;flex-wrap:wrap">
+                  <button type="button" class="btn btn-primary btn-ota-cta" style="flex:1" id="otaCenterDeployBtn">
+                    Triển khai Firmware OTA lên ESP32
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="stack-md">
+              <div class="card">
+                <div class="card-header">
+                  <div class="card-title-group">
+                    <span class="card-title">Trạng thái cấu hình trên BECA Server</span>
+                    <span class="card-subtitle">Giá trị thực đang lưu trong SQLite (device_config &amp; ota_status)</span>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div class="kv-list">
+                    <div class="kv-row">
+                      <span class="kv-key">/config/otaVersion</span>
+                      <span class="kv-val mono" id="otaCloudVer">--</span>
+                    </div>
+                    <div class="kv-row">
+                      <span class="kv-key">/config/otaUrl</span>
+                      <span class="kv-val mono" id="otaCloudUrl" style="max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Trống</span>
+                    </div>
+                    <div class="kv-row">
+                      <span class="kv-key">/config/otaNote</span>
+                      <span class="kv-val" id="otaCloudNote">--</span>
+                    </div>
+                    <div class="kv-row">
+                      <span class="kv-key">/ota_status</span>
+                      <span class="kv-val mono" id="otaCloudStatus">status=0 · 0%</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <span class="card-title">Nhật ký phát hành OTA gần đây</span>
+                </div>
+                <div class="card-body no-pad">
+                  <div id="otaReleaseHistoryList" style="max-height:190px;overflow-y:auto"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ────────────────────────────────────────────────────────────────
+             PAGE 3: REAL-TIME MONITORING
+             ──────────────────────────────────────────────────────────────── -->
+        <section id="page-monitoring" class="page-view">
+          <div class="page-header">
+            <div class="page-heading">
+              <h1>Real-time Monitoring</h1>
+              <p>Giám sát trực tiếp các kênh đo vật lý từ phần cứng và kênh môi trường/điện năng (phân tách rõ dữ liệu thực và mô phỏng).</p>
+            </div>
+            <div class="page-actions">
+              <select class="select" id="monitorDeviceSelect"></select>
+              <span class="badge badge-online" id="monitorConnStatusBadge">
+                <span class="status-dot"></span>
+                <span>Streaming</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Notice clarifying Real Hardware vs Simulated Channels (Section 6) -->
+          <div class="card mb-16" style="background:#F8FAFC">
+            <div class="card-body" style="padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+              <div style="font-size:12.5px;color:var(--text-secondary)">
+                <strong style="color:var(--text-main)">Chú giải nguồn kênh đo:</strong>
+                TDS &amp; Độ đục được đọc trực tiếp từ <strong>ESP32 + Firebase /realtime</strong>. Các kênh Nhiệt độ, Độ ẩm, Điện áp, Dòng điện chưa gắn phần cứng riêng trên mạch nên chạy ở chế độ <strong>Mô phỏng kiểm thử (SIMULATED)</strong>.
+              </div>
+              <div style="display:flex;gap:6px">
+                <span class="source-tag real">LIVE HARDWARE</span>
+                <span class="source-tag sim">SIMULATED</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6 Sensor Metric Cards (TDS, Turbidity, Temp, Humidity, Voltage, Current) -->
+          <div class="grid-3" id="monitorMetricsGrid"></div>
+
+          <!-- Real-time Streaming Chart -->
+          <div class="card mt-16">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="card-title">Luồng đo thời gian thực (Sliding Window)</span>
+                <span class="card-subtitle" id="monitorChartSubtitle">Cập nhật tự động theo chu kỳ làm mới</span>
+              </div>
+              <div class="toolbar-group">
+                <select class="select" id="monitorChannelSelect">
+                  <option value="tds_turb">Kênh thực: TDS (ppm) &amp; Độ đục (%)</option>
+                  <option value="temp_hum">Kênh mô phỏng: Temperature (°C) &amp; Humidity (%)</option>
+                  <option value="volt_curr">Kênh mô phỏng: Voltage (V) &amp; Current (A)</option>
+                </select>
+                <button type="button" class="btn btn-sm" id="monitorPauseBtn">Tạm dừng</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="chart-box">
+                <canvas id="realtimeStreamChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ────────────────────────────────────────────────────────────────
+             PAGE 4: AI MODEL MONITORING
+             ──────────────────────────────────────────────────────────────── -->
+        <section id="page-ai" class="page-view">
+          <div class="page-header">
+            <div class="page-heading">
+              <h1>AI Model Monitoring</h1>
+              <p>Giám sát mô hình phân tích chất lượng nước sử dụng Groq / Google Gemini API kết hợp đánh giá suy luận thời gian thực.</p>
+            </div>
+            <div class="page-actions">
+              <span class="badge badge-neutral" id="aiModelStatusBadge">Standby</span>
+              <button type="button" class="btn btn-primary" id="runAiInferenceBtn">Chạy suy luận AI ngay</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <!-- Model Information -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title">Model Information</span>
+                  <span class="card-subtitle">Cấu hình mô hình đang kích hoạt trên trình duyệt</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="kv-list">
+                  <div class="kv-row">
+                    <span class="kv-key">Model Name</span>
+                    <span class="kv-val mono" id="aiInfoModelName">llama-3.3-70b-versatile</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-key">Model Version / Provider</span>
+                    <span class="kv-val" id="aiInfoProvider">Groq Cloud Inference v1</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-key">Model Type</span>
+                    <span class="kv-val">LLM Zero-Shot Water Quality Classifier</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-key">Input Shape / Features</span>
+                    <span class="kv-val mono">[TDS, Turbidity, PumpState, LightState, Thresholds]</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-key">Output Classes</span>
+                    <span class="kv-val mono">Optimal | Moderate | Critical</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-key">API Key Status</span>
+                    <span class="kv-val" id="aiInfoKeyStatus">Chưa cấu hình</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- AI Performance (Honest Metrics — No Fabricated Benchmarks) -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title">AI Performance &amp; Telemetry</span>
+                  <span class="card-subtitle">Chỉ hiển thị số liệu đo thực tế trong phiên; không tự gán tập kiểm thử giả</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="kv-list">
+                  <div class="kv-row">
+                    <span class="kv-key">Accuracy / Precision / Recall / F1</span>
+                    <span class="kv-val" style="color:var(--text-secondary)">N/A (Chưa có tập Ground-Truth gán nhãn)</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-key">Last Inference Time (Đo thực tế)</span>
+                    <span class="kv-val mono" id="aiPerfLatency">-- ms</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-key">Average Session Latency</span>
+                    <span class="kv-val mono" id="aiPerfAvgLatency">-- ms</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-key">Total Session Inferences</span>
+                    <span class="kv-val mono" id="aiPerfTotalRuns">0</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-key">Model Execution Footprint</span>
+                    <span class="kv-val">Cloud Hosted (~70B params / Client 0 MB)</span>
+                  </div>
+                </div>
+                <div class="form-hint mt-16">
+                  Ghi chú kỹ thuật: Hệ thống sử dụng LLM API suy luận trực tiếp trên vector cảm biến thời gian thực nên không tự khẳng định Accuracy/F1 tĩnh khi chưa tải bộ dữ liệu kiểm định độc lập.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Prediction Results + Distribution Chart + Interactive AI Chat -->
+          <div class="grid-main-aside mt-16">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title">Prediction Results &amp; Interactive Diagnostic</span>
+                  <span class="card-subtitle">Kết quả phân lớp, mức độ tự tin ước lượng và khuyến nghị vận hành</span>
+                </div>
+              </div>
+              <div class="card-body stack-md">
+                <div style="padding:14px;border:1px solid var(--border);border-radius:var(--radius-md);background:#F8FAFC">
+                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                    <div>
+                      <div style="font-size:11.5px;color:var(--text-secondary)">Prediction Class mới nhất</div>
+                      <div style="font-size:18px;font-weight:700;margin-top:2px" id="aiLatestClass">Chưa chạy dự đoán</div>
+                    </div>
+                    <div style="text-align:right">
+                      <div style="font-size:11.5px;color:var(--text-secondary)">Timestamp</div>
+                      <div class="mono" style="font-size:12.5px" id="aiLatestTs">--:--:--</div>
+                    </div>
+                  </div>
+                  <div class="mt-16">
+                    <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">
+                      <span>Confidence / Rule Consistency Score</span>
+                      <span class="mono" id="aiLatestConfPct">--%</span>
+                    </div>
+                    <div class="progress-track">
+                      <div class="progress-fill" id="aiLatestConfBar" style="width:0%"></div>
+                    </div>
+                  </div>
+                  <p style="font-size:12.5px;color:var(--text-secondary);margin-top:10px" id="aiLatestSummary">
+                    Nhấn "Chạy suy luận AI ngay" (hoặc cấu hình API Key ở trang Settings) để phân tích dữ liệu bể cá hiện tại.
+                  </p>
+                </div>
+
+                <!-- Interactive Chat with Aquarium AI -->
+                <div>
+                  <div class="form-label" style="margin-bottom:8px">Hỏi đáp trực tiếp với Trợ lý AI Bể Cá</div>
+                  <div class="ai-chat-log" id="aiChatLog">
+                    <div class="chat-bubble assistant">
+                      Xin chào. Tôi đã kết nối ngữ cảnh cảm biến TDS, Độ đục và trạng thái Bơm/Đèn hiện tại. Bạn cần kiểm tra thông số nào?
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:8px;margin-top:8px">
+                    <input type="text" class="input" id="aiChatInput" style="flex:1" placeholder="Nhập câu hỏi về chất lượng nước, lịch thay nước..." />
+                    <button type="button" class="btn btn-primary" id="aiChatSendBtn">Gửi</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="stack-md">
+              <div class="card">
+                <div class="card-header">
+                  <div class="card-title-group">
+                    <span class="card-title">Thống kê dự đoán theo lớp</span>
+                    <span class="card-subtitle">Số lượng kết quả theo từng nhãn</span>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div class="chart-box sm">
+                    <canvas id="aiClassBarChart"></canvas>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <span class="card-title">Lịch sử suy luận gần đây</span>
+                </div>
+                <div class="card-body no-pad">
+                  <div id="aiPredictionHistoryList" style="max-height:195px;overflow-y:auto"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ────────────────────────────────────────────────────────────────
+             PAGE 5: DATA ANALYTICS (WITH DAY HISTORY SLIDER)
+             ──────────────────────────────────────────────────────────────── -->
+        <section id="page-analytics" class="page-view">
+          <div class="page-header">
+            <div class="page-heading">
+              <h1>Data Analytics</h1>
+              <p>Phân tích diễn biến chất lượng nước theo thời gian, kéo thanh trượt xem lại lịch sử những ngày trước và xuất CSV.</p>
+            </div>
+            <div class="page-actions">
+              <select class="select" id="analyticsDeviceFilter">
+                <option value="all">Tất cả kênh cảm biến</option>
+                <option value="tds">Chỉ cảm biến TDS (ppm)</option>
+                <option value="turb">Chỉ cảm biến Độ đục (%)</option>
+              </select>
+              <button type="button" class="btn btn-primary" id="exportAnalyticsCsvBtn">Xuất dữ liệu CSV</button>
+            </div>
+          </div>
+
+          <!-- Primary Historical Chart Card with Interactive Day Slider -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="card-title">Diễn Biến Chất Lượng Nước Theo Thời Gian</span>
+                <span class="card-subtitle" id="analyticsSubStatus">Dữ liệu lưu trữ từ nhánh Firebase /History</span>
+              </div>
+              <div class="segmented" id="analyticsQuickModeSeg">
+                <button type="button" class="seg-btn active" data-ana-mode="day">Theo từng ngày (Thanh trượt)</button>
+                <button type="button" class="seg-btn" data-ana-mode="recent200">200 điểm gần nhất</button>
+                <button type="button" class="seg-btn" data-ana-mode="all">Toàn bộ lịch sử</button>
+              </div>
+            </div>
+
+            <div class="card-body">
+              <!-- Interactive Day History Slider -->
+              <div class="timeline-scrubber" id="analyticsDayScrubberBox">
+                <div class="timeline-scrubber-head">
+                  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                    <span class="badge badge-primary" id="anaSelectedDayBadge">Đang tải lịch sử...</span>
+                    <span class="mono" style="font-size:12px;color:var(--text-secondary)" id="anaSelectedDayStats">--</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <button type="button" class="btn btn-sm" id="anaPrevDayBtn" title="Ngày trước">Trước</button>
+                    <button type="button" class="btn btn-sm" id="anaNextDayBtn" title="Ngày kế tiếp">Sau</button>
+                    <button type="button" class="btn btn-sm" id="anaLatestDayBtn">Ngày mới nhất</button>
+                  </div>
+                </div>
+                <div class="timeline-scrubber-bar">
+                  <span class="timeline-edge" id="anaMinDateLabel">--/--</span>
+                  <input type="range" id="anaDayRangeSlider" min="0" max="0" step="1" value="0" disabled />
+                  <span class="timeline-edge" id="anaMaxDateLabel">--/--</span>
+                </div>
+              </div>
+
+              <div class="chart-box" style="height:310px">
+                <canvas id="analyticsHistoryChart"></canvas>
+              </div>
+            </div>
+
+            <div class="card-footer">
+              <span id="analyticsTotalSummary">Tổng cộng: 0 bản ghi</span>
+              <span class="mono" id="analyticsAvgSummary">TB TDS: -- ppm | TB Độ đục: --%</span>
+            </div>
+          </div>
+
+          <!-- Secondary Analytics Breakdowns -->
+          <div class="grid-2 mt-16">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title">Thống kê phân bố Sự kiện hệ thống</span>
+                  <span class="card-subtitle">Số lượng sự kiện theo phân loại</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="chart-box sm">
+                  <canvas id="analyticsEventsChart"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title">Thống kê hoạt động Thiết bị &amp; Chu kỳ đo</span>
+                  <span class="card-subtitle">Tỷ lệ mẫu đo có Bơm / Đèn hoạt động trong tập đang chọn</span>
+                </div>
+              </div>
+              <div class="card-body" id="analyticsActuatorStatsBody"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ────────────────────────────────────────────────────────────────
+             PAGE 6: EVENT HISTORY
+             ──────────────────────────────────────────────────────────────── -->
+        <section id="page-events" class="page-view">
+          <div class="page-header">
+            <div class="page-heading">
+              <h1>Event History</h1>
+              <p>Nhật ký toàn bộ hoạt động thiết bị, cảnh báo vượt ngưỡng nước, cập nhật cấu hình và kết quả suy luận AI.</p>
+            </div>
+            <div class="page-actions">
+              <button type="button" class="btn" id="exportEventsCsvBtn">Xuất CSV</button>
+              <button type="button" class="btn btn-danger" id="clearEventsBtn">Xóa nhật ký</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="toolbar" style="width:100%">
+                <div class="toolbar-group">
+                  <input type="search" class="input" id="eventSearchInput" placeholder="Tìm mô tả, mã sự kiện, thiết bị..." style="width:240px" />
+                  <select class="select" id="eventTypeFilter">
+                    <option value="all">Tất cả loại sự kiện</option>
+                    <option value="Device Connected">Device Connected</option>
+                    <option value="Device Disconnected">Device Disconnected</option>
+                    <option value="Threshold Warning">Threshold Warning</option>
+                    <option value="Control Action">Control Action</option>
+                    <option value="AI Detection">AI Detection</option>
+                    <option value="System Error">System Error</option>
+                  </select>
+                  <select class="select" id="eventTimeFilter">
+                    <option value="all">Mọi thời gian</option>
+                    <option value="1h">1 giờ qua</option>
+                    <option value="24h">24 giờ qua</option>
+                    <option value="7d">7 ngày qua</option>
+                  </select>
+                </div>
+                <div class="toolbar-group">
+                  <span style="font-size:12px;color:var(--text-secondary)" id="eventPaginationSummary">0 sự kiện</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card-body no-pad">
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Event ID</th>
+                      <th>Device</th>
+                      <th>Event Type</th>
+                      <th>Description</th>
+                      <th>Timestamp</th>
+                      <th>Severity</th>
+                      <th style="text-align:right">Chi tiết</th>
+                    </tr>
+                  </thead>
+                  <tbody id="eventTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card-footer">
+              <span id="eventPageIndicator">Trang 1 / 1</span>
+              <div style="display:flex;gap:6px">
+                <button type="button" class="btn btn-sm" id="eventPrevPageBtn">Trang trước</button>
+                <button type="button" class="btn btn-sm" id="eventNextPageBtn">Trang sau</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ────────────────────────────────────────────────────────────────
+             PAGE 7: SETTINGS
+             ──────────────────────────────────────────────────────────────── -->
+        <section id="page-settings" class="page-view">
+          <div class="page-header">
+            <div class="page-heading">
+              <h1>Settings</h1>
+              <p>Cấu hình hệ thống, hồ sơ quản trị, ngưỡng phần cứng ESP32 (đồng bộ Firebase), AI API Key và chu kỳ làm mới.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <!-- Device & Aquarium Hardware Configuration (Firebase /config) -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title">Device Configuration (ESP32 &amp; Firebase /config)</span>
+                  <span class="card-subtitle">Thay đổi được ghi trực tiếp lên Firebase để ESP32 áp dụng</span>
+                </div>
+              </div>
+              <div class="card-body stack-md">
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label class="form-label" for="setTdsThreshold">Ngưỡng cảnh báo TDS (ppm)</label>
+                    <input type="number" class="input mono" id="setTdsThreshold" min="50" max="1000" step="10" value="350" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="setTurbThreshold">Ngưỡng cảnh báo Độ đục (%)</label>
+                    <input type="number" class="input mono" id="setTurbThreshold" min="5" max="100" step="1" value="40" />
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label class="form-label" for="setLightOnHour">Giờ bật đèn tự động (0–23h)</label>
+                    <input type="number" class="input mono" id="setLightOnHour" min="0" max="23" value="7" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="setLightOffHour">Giờ tắt đèn tự động (0–23h)</label>
+                    <input type="number" class="input mono" id="setLightOffHour" min="0" max="23" value="22" />
+                  </div>
+                </div>
+                <div>
+                  <button type="button" class="btn btn-primary" id="saveHardwareConfigBtn">Lưu cấu hình lên Firebase</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- AI Configuration -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title">AI Configuration</span>
+                  <span class="card-subtitle">Lưu trữ khóa API an toàn trong LocalStorage của trình duyệt</span>
+                </div>
+              </div>
+              <div class="card-body stack-md">
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label class="form-label" for="setAiProvider">Nhà cung cấp AI</label>
+                    <select class="select" id="setAiProvider">
+                      <option value="groq">Groq Cloud (Llama 3.3)</option>
+                      <option value="gemini">Google Gemini API</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="setAiModel">Mô hình suy luận</label>
+                    <select class="select" id="setAiModel">
+                      <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
+                      <option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option>
+                      <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="setAiApiKey">API Key (Groq hoặc Google AI Studio)</label>
+                  <input type="password" class="input mono" id="setAiApiKey" placeholder="gsk_... hoặc AIza..." />
+                  <span class="form-hint">Khóa chỉ lưu cục bộ trên máy của bạn (`beca_groq_key`), không gửi lên GitHub hay Firebase.</span>
+                </div>
+                <div>
+                  <button type="button" class="btn btn-primary" id="saveAiConfigBtn">Lưu cấu hình AI</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- General & Data Refresh Settings -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title">General &amp; Data Refresh Interval</span>
+                  <span class="card-subtitle">Chế độ nguồn dữ liệu và chu kỳ cập nhật biểu đồ thời gian thực</span>
+                </div>
+              </div>
+              <div class="card-body stack-md">
+                <div class="form-group">
+                  <label class="form-label" for="setSystemName">Tên hệ thống hiển thị</label>
+                  <input type="text" class="input" id="setSystemName" value="BECA Smart Aquarium IoT" />
+                </div>
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label class="form-label" for="setRefreshInterval">Chu kỳ cập nhật (ms)</label>
+                    <select class="select" id="setRefreshInterval">
+                      <option value="2000">2000 ms (2 giây - Mặc định)</option>
+                      <option value="5000">5000 ms (5 giây)</option>
+                      <option value="10000">10000 ms (10 giây)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="setDataMode">Chế độ nguồn dữ liệu</label>
+                    <select class="select" id="setDataMode">
+                      <option value="local_server">Server Riêng Node.js + SQLite (localhost:4000)</option>
+                      <option value="hybrid">Hybrid (Firebase Thực + Kênh phụ Mô phỏng)</option>
+                      <option value="firebase_only">Chỉ Firebase Thực (Tắt kênh mô phỏng)</option>
+                      <option value="simulation">Toàn bộ Mô phỏng (Dùng khi không có mạng)</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <button type="button" class="btn btn-primary" id="saveGeneralSettingsBtn">Lưu cài đặt chung</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- User Profile & Notification Settings -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-title">User Profile &amp; Notification Settings</span>
+                  <span class="card-subtitle">Quản lý thông tin người vận hành và cảnh báo trên giao diện</span>
+                </div>
+              </div>
+              <div class="card-body stack-md">
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label class="form-label" for="setUserName">Họ và tên</label>
+                    <input type="text" class="input" id="setUserName" value="Ngô Bỉnh Hoàng" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="setUserRole">Vai trò</label>
+                    <input type="text" class="input" id="setUserRole" value="System Administrator" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+                    <input type="checkbox" id="setEnableToasts" checked />
+                    <span>Hiển thị Toast thông báo khi vượt ngưỡng TDS / Độ đục</span>
+                  </label>
+                  <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-top:6px">
+                    <input type="checkbox" id="setEnableOfflineAlert" checked />
+                    <span>Cảnh báo ngay khi ESP32 ngừng gửi dữ liệu quá 15 giây</span>
+                  </label>
+                </div>
+                <div>
+                  <button type="button" class="btn btn-primary" id="saveProfileNotifBtn">Lưu hồ sơ &amp; thông báo</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 1: ADD / EDIT DEVICE
+       ====================================================================== -->
+  <div class="modal-overlay" id="deviceModalOverlay" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-title" id="deviceModalTitle">Thêm thiết bị IoT</span>
+        <button type="button" class="btn btn-sm" id="closeDeviceModalBtn">Đóng</button>
+      </div>
+      <form id="deviceForm">
+        <div class="modal-body">
+          <input type="hidden" id="devFormEditMode" value="add" />
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="devFormId">Device ID</label>
+              <input type="text" class="input mono" id="devFormId" required placeholder="SNS-PH-01" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="devFormType">Device Type</label>
+              <select class="select" id="devFormType">
+                <option value="Microcontroller">Microcontroller</option>
+                <option value="Sensor">Sensor</option>
+                <option value="Actuator">Actuator</option>
+                <option value="Virtual Node">Virtual Node</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="devFormName">Device Name</label>
+            <input type="text" class="input" id="devFormName" required placeholder="Cảm biến pH nước" />
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="devFormIp">IP Address / GPIO Pin</label>
+              <input type="text" class="input mono" id="devFormIp" required placeholder="192.168.1.45 / GPIO 32" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="devFormStatus">Connection Status</label>
+              <select class="select" id="devFormStatus">
+                <option value="online">Online</option>
+                <option value="warning">Warning</option>
+                <option value="offline">Offline</option>
+                <option value="error">Error</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="devFormNotes">Mô tả kỹ thuật</label>
+            <textarea class="textarea" id="devFormNotes" rows="2" placeholder="Ghi chú chân kết nối, dải đo..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" id="cancelDeviceModalBtn">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu thiết bị</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 2: EVENT DETAIL VIEW
+       ====================================================================== -->
+  <div class="modal-overlay" id="eventDetailModalOverlay" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-title">Chi tiết sự kiện hệ thống</span>
+        <button type="button" class="btn btn-sm" id="closeEventModalBtn">Đóng</button>
+      </div>
+      <div class="modal-body" id="eventDetailModalBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="okEventModalBtn">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <!-- Application Entry Point (ES6 Modules) -->
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
