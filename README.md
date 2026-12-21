@@ -1,154 +1,151 @@
-# BECA Smart Aquarium IoT System (v5.0)
+# 🐠 BECA Smart Aquarium IoT System
 
-**Hệ thống IoT Giám sát Chất lượng nước & Điều khiển Bể cá thông minh sử dụng ESP32**  
-Kiến trúc **Self-Hosted Server** (Node.js + Express + WebSocket SSL 2 chiều + SQLite WAL) kết hợp **Web Dashboard**, **Ứng dụng Di động Flutter** và **Cập nhật Firmware từ xa (OTA qua GitHub)**.
+Hệ thống giám sát chất lượng nước và điều khiển bể cá bằng **ESP32**, kèm máy chủ tự lưu trữ (Node.js + SQLite), Web Dashboard, ứng dụng Flutter và cập nhật firmware từ xa (OTA).
 
----
+## Tính năng
 
-## 1. Kiến trúc Tổng thể Hệ thống
+- **Giám sát** TDS (ppm) và độ đục (%). ESP32 đọc cảm biến mỗi 0,5 giây, gửi dữ liệu mỗi 2 giây hoặc sớm hơn khi số liệu thay đổi mạnh.
+- **Máy bơm lọc:** Tự động / Bật / Tắt. Ở chế độ tự động, bơm chạy khi TDS hoặc độ đục vượt ngưỡng.
+- **Đèn:** Theo lịch / Bật / Tắt.
+- **Cảnh báo** khi vượt ngưỡng, lặp lại tối đa mỗi 60 giây.
+- **Mất kết nối:** ESP32 vẫn điều khiển tại chỗ, giữ tối đa 120 mẫu trong RAM (khoảng 20 phút) và gửi bù khi có mạng.
+- **Lưu trữ** lịch sử và nhật ký vào SQLite, xuất CSV hoặc tải file database.
+- **Phân tích AI** qua Groq hoặc Google Gemini (cần API key riêng).
+- **OTA** qua đường dẫn HTTPS, ví dụ GitHub Raw.
+
+## Kiến trúc
 
 ```mermaid
 flowchart LR
-    subgraph HW["Bể cá (ESP32 Firmware v5.0.0)"]
-        ESP["ESP32 Dev Module\n- TDS (GPIO 34) & Độ đục (GPIO 35)\n- Relay Bơm (GPIO 25), Đèn (GPIO 26)\n- LCD 16x2 I2C (GPIO 21 / 22)"]
-    end
-
-    subgraph NET["Internet"]
-        NGROK["Ngrok SSL Tunnel\n(HTTPS / WSS 443)"]
-        GH["GitHub Raw CDN\n(Lưu tệp .bin cho OTA)"]
-    end
-
-    subgraph SRV_BOX["BECA Self-Hosted Server (Node.js :4000)"]
-        SRV["Express + WebSocket Hub + Auth"]
-        DB[("SQLite 3 (WAL Mode)\ndata/beca.db")]
-        WEB["Web Console (/dashboard)"]
-        SRV <--> DB
-        SRV --- WEB
-    end
-
-    subgraph CLIENT["Người dùng"]
-        APP["Mobile App (Flutter) & Trình duyệt Web"]
-    end
-
-    ESP <== "WebSocket SSL 2 chiều\n(DEVICE_KEY)" ==> NGROK
-    NGROK <== "Đường hầm TLS" ==> SRV
-    APP <== "WSS / HTTPS\n(API_SECRET_TOKEN)" ==> NGROK
-    ESP -. "Tải tệp .bin khi OTA" .-> GH
+    ESP["ESP32 + cảm biến + relay"] <-->|WSS| NG["Ngrok"]
+    NG <--> SRV["BECA Server :4000"]
+    SRV <--> DB[("SQLite")]
+    APP["Web / App Flutter"] <-->|HTTPS, WSS| NG
+    GH["GitHub Raw (.bin)"] -.->|OTA| ESP
 ```
 
-### Điểm nổi bật của phiên bản v5.0
-- **Máy chủ tự lưu trữ độc lập:** `server/` tự lưu dữ liệu vào **SQLite (`data/beca.db`, chế độ WAL)** với 4 bảng quan hệ (`realtime_state`, `device_config`, `sensor_history`, `event_logs`) và phục vụ trực tiếp giao diện Web tại `/dashboard`.
-- **WebSocket SSL 2 chiều (`wss://`):** ESP32 giữ 1 kết nối WebSocket duy nhất để gửi dữ liệu cảm biến mỗi 2 giây (hoặc gửi tức thì khi số liệu biến thiên mạnh) và nhận lệnh bật/tắt bơm, đèn với độ trễ dưới 1 giây.
-- **Xử lý tín hiệu chính xác:** Đọc cảm biến mỗi `0.5 giây` (trung bình 32 mẫu ADC, lọc `EMA α = 0.5`), dùng `analogReadMilliVolts()` + `ADC_11db` cho cảm biến TDS.
-- **Hoạt động tự chủ & Chống mất dữ liệu:** Khi mất kết nối mạng, ESP32 vẫn tự lọc nước/bật đèn theo ngưỡng và lưu tối đa **120 mẫu** vào bộ đệm vòng RAM, tự đồng bộ bù khi có mạng lại.
-- **Phân tích AI thực tế:** Hỗ trợ **Groq** và **Google Gemini** trực tiếp trên Web/App, tự động dò mô hình khả dụng trên tài khoản Groq.
+Server có thể đồng bộ thêm với Firebase (mặc định tắt).
 
----
+## Cấu trúc thư mục
 
-## 2. Cấu trúc Kho lưu trữ
+| Thư mục / tệp | Nội dung |
+| :--- | :--- |
+| `firmware/beca_5.0.0/` | Mã nguồn ESP32 và file `.bin` (phiên bản trong code là `6.0.0`) |
+| `server/` | Express, WebSocket, SQLite, trang quản trị |
+| `iot-ai-dashboard/` | Web Dashboard (HTML, CSS, JavaScript) |
+| `mobile-app/` | Ứng dụng Flutter |
+| `SO_DO_KET_NOI_PHAN_CUNG_v5.jpg` | Sơ đồ đấu nối |
 
-```text
-IOT--Smart-Aquarium-IoT-System/
-├── firmware/
-│   └── beca_5.0.0/
-│       ├── beca_5.0.0.ino           # Mã nguồn Firmware ESP32 (WebSocket SSL + OTA)
-│       └── beca_5.0.0.ino.bin       # Tệp nhị phân biên dịch sẵn cho OTA
-├── server/
-│   ├── START_BECA_SERVER.bat        # Tệp khởi chạy nhanh trên Windows
-│   ├── package.json                 # Khai báo phụ thuộc (express, cors, ws, @ngrok/ngrok)
-│   ├── .env.example                 # Mẫu cấu hình cổng, khóa bảo mật & Ngrok
-│   ├── public/index.html            # Trang quản trị Server & kiểm tra CSDL SQLite
-│   └── src/
-│       ├── server.js                # Khởi chạy HTTP + WebSocket + Ngrok + Static Web
-│       ├── config.js                # Đọc biến môi trường từ .env
-│       ├── db.js                    # Khởi tạo SQLite WAL (4 bảng) & Prepared Statements
-│       ├── wsHub.js                 # Trung tâm điều phối WebSocket 2 chiều
-│       ├── firebaseBridge.js        # Cầu nối đồng bộ tùy chọn với Firebase
-│       └── routes/api.js            # Hệ thống REST API bảo mật (/api/*)
-├── iot-ai-dashboard/
-│   ├── index.html                   # Giao diện Web BECA Console v5.0 (Light Mode SaaS)
-│   ├── css/                         # Stylesheet (style.css, components.css, responsive.css)
-│   └── js/                          # 12 module ES6 (data, dashboard, devices, ota, ai-monitoring...)
-└── mobile-app/
-    ├── pubspec.yaml                 # Khai báo thư viện Flutter
-    ├── lib/                         # Mã nguồn Dart/Flutter (models, screens, services, widgets)
-    └── android/                     # Cấu hình đóng gói Android
+## Phần cứng
+
+| Linh kiện | Chân ESP32 |
+| :--- | :--- |
+| Cảm biến TDS | GPIO 34 |
+| Cảm biến độ đục | GPIO 35 |
+| Relay máy bơm (kích mức HIGH) | GPIO 25 |
+| Relay đèn (kích mức HIGH) | GPIO 26 |
+| LCD 16x2 I2C, địa chỉ `0x27` | SDA 21, SCL 22 |
+
+![Sơ đồ đấu nối](SO_DO_KET_NOI_PHAN_CUNG_v5.jpg)
+
+## Cài đặt
+
+### 1. Server
+
+Cần **Node.js 22.13 trở lên** (dùng module `node:sqlite`).
+
+```bash
+cd server
+npm install
 ```
 
----
+Tạo file `server/.env`:
 
-## 3. Sơ đồ Đấu nối Phần cứng (ESP32 Dev Module)
+```env
+PORT=4000
+DEVICE_KEY=<khoa-ngau-nhien-cho-esp32>
+API_SECRET_TOKEN=<mat-khau-cho-web-va-app>
+NGROK_ENABLED=true
+NGROK_AUTHTOKEN=<ngrok-authtoken>
+NGROK_DOMAIN=<ten-mien>.ngrok-free.dev
+FIREBASE_AUTO_SYNC=false
+```
 
-| Thiết bị / Cảm biến | Chân ESP32 | Ghi chú |
+> Nếu để trống cả hai khóa, API không yêu cầu xác thực. Đừng làm vậy khi đã mở ra Internet.
+
+```bash
+npm start
+```
+
+- Trang quản trị: `http://localhost:4000`
+- Web Dashboard: `http://localhost:4000/dashboard`
+
+Trên Windows có thể chạy `START_BECA_SERVER.bat`.
+
+### 2. Firmware ESP32
+
+1. Trong Arduino IDE, cài board ESP32 và các thư viện: `WebSockets` (Markus Sattler), `WiFiManager` (tzapu), `ArduinoJson`, `LiquidCrystal I2C`.
+2. Sửa `BECA_WS_HOST` (không có `https://`) và `BECA_DEVICE_KEY` cho khớp với `.env`.
+3. Chọn Partition Scheme có hỗ trợ OTA, ví dụ `Minimal SPIFFS (1.9MB APP with OTA)`, rồi Upload.
+4. Lần đầu, kết nối vào Wi-Fi `BeCa_IoT_Setup` để nhập mạng nhà.
+
+File `.bin` có sẵn chứa cấu hình của tác giả, vì vậy hãy tự biên dịch cho thiết bị của bạn.
+
+### 3. Trỏ Web và App về server của bạn
+
+| Ứng dụng | Tệp cần sửa | Biến |
 | :--- | :--- | :--- |
-| Cảm biến **TDS** | `GPIO 34` (`ADC1_CH6`) | Đọc điện áp hiệu chuẩn `analogReadMilliVolts()` |
-| Cảm biến **Độ đục (Turbidity)** | `GPIO 35` (`ADC1_CH7`) | Chuyển đổi sang `%` độ đục |
-| **Relay Máy bơm lọc** | `GPIO 25` | `HIGH` = Bật bơm; hỗ trợ Auto / ON / OFF |
-| **Relay Đèn thủy sinh** | `GPIO 26` | `HIGH` = Bật đèn; hỗ trợ Theo lịch / ON / OFF |
-| **LCD 16×2 I2C (PCF8574)** | `GPIO 21` (SDA), `GPIO 22` (SCL) | Địa chỉ I2C `0x27` |
+| Web | `iot-ai-dashboard/js/data.js` | `localServerUrl`, `localServerKey` |
+| App | `mobile-app/lib/services/firebase_service.dart` | `serverHttpUrl`, `serverApiKey` |
 
----
+Khóa ở đây phải trùng `API_SECRET_TOKEN`. Web có thể còn giữ cấu hình cũ trong `localStorage`, hãy xóa nếu thay đổi không có tác dụng.
 
-## 4. Hướng dẫn Cài đặt & Vận hành
+### 4. Ứng dụng Flutter
 
-### Bước 1: Khởi chạy BECA Server
-1. Di chuyển vào thư mục `server/`:
-   ```bash
-   cd server
-   npm install
-   ```
-2. Sao chép tệp `.env.example` thành `.env` và điền thông tin bảo mật của bạn:
-   ```env
-   PORT=4000
-   DEVICE_KEY=your_esp32_device_key
-   API_SECRET_TOKEN=your_admin_password
-   NGROK_ENABLED=true
-   NGROK_AUTHTOKEN=your_ngrok_authtoken
-   NGROK_DOMAIN=your-domain.ngrok-free.dev
-   ```
-3. Khởi động Server (trên Windows có thể bấm đúp `START_BECA_SERVER.bat`):
-   ```bash
-   npm start
-   ```
-   - Trang quản trị Server & SQLite: `http://localhost:4000`
-   - Web BECA Console: `http://localhost:4000/dashboard`
-
-### Bước 2: Nạp Firmware lên ESP32 (`firmware/beca_5.0.0/beca_5.0.0.ino`)
-1. Mở Arduino IDE → **Library Manager** → cài đặt các thư viện:
-   - `WebSockets` (tác giả **Markus Sattler**)
-   - `WiFiManager` (tác giả **tzapu**)
-   - `ArduinoJson` (tác giả **Benoit Blanchon**)
-   - `LiquidCrystal I2C` (tác giả **Frank de Brabander**)
-2. Cập nhật `BECA_WS_HOST` và `BECA_DEVICE_KEY` trong `beca_5.0.0.ino` khớp với `.env`.
-3. Chọn **Tools → Partition Scheme → `No FS 4MB (2MB APP x2)`** *(hoặc `Minimal SPIFFS 1.9MB APP with OTA`)* rồi bấm **Upload**.
-4. Nếu chưa cấu hình Wi-Fi, kết nối điện thoại tới Wi-Fi **`BeCa_IoT_Setup`** để nhập thông tin Wi-Fi nhà.
-
-### Bước 3: Chạy Ứng dụng Di động Flutter (`mobile-app/`)
 ```bash
 cd mobile-app
 flutter pub get
-flutter analyze
 flutter run
+# Xuất APK
+flutter build apk --release
 ```
-*(Để xuất file `.apk` cài đặt Android bằng `flutter build apk --release`, máy cần cài sẵn Java JDK 17 và Android SDK API 34).*
 
----
+Bản release hiện ký bằng khóa debug, chỉ phù hợp để thử nghiệm.
 
-## 5. Quy trình Cập nhật Firmware từ xa (OTA qua GitHub)
+## Cập nhật OTA
 
-1. Mở `firmware/beca_5.0.0/beca_5.0.0.ino`, tăng biến `currentVersion` (ví dụ từ `"5.0.0"` lên `"5.0.1"`).
-2. Trong Arduino IDE chọn **Sketch → Export Compiled Binary** (`Ctrl + Alt + S`) để xuất tệp `.ino.bin`.
-3. Tải tệp `.ino.bin` lên kho GitHub (Public), bấm **Raw** để lấy đường dẫn `https://raw.githubusercontent.com/.../beca_5.0.0.ino.bin`.
-4. Trên Web Dashboard → vào mục **OTA Firmware** → nhập phiên bản mục tiêu (`5.0.1`) + dán đường dẫn **Raw** → bấm **Triển khai Firmware OTA lên ESP32**.
-5. ESP32 tự tải tệp `.bin` qua HTTPS, báo tiến độ `%` lên LCD & Web, kiểm tra toàn vẹn và tự khởi động lại sang phiên bản mới.
+1. Tăng `currentVersion` trong file `.ino`.
+2. **Sketch → Export Compiled Binary**.
+3. Đưa file `.bin` lên một URL HTTPS công khai.
+4. Trên Dashboard, mở mục OTA, nhập **đúng phiên bản vừa đặt** và URL, rồi triển khai.
 
----
+Phiên bản nhập trên Dashboard phải trùng với `currentVersion` của file mới, nếu không thiết bị có thể cập nhật lặp lại.
 
-## 6. Bảo mật khi đưa mã nguồn lên GitHub
+Vì file `.bin` chứa khóa thiết bị, đừng công khai bản build dùng khóa thật.
 
-Tệp `.gitignore` ở thư mục gốc đã tự động loại trừ các tệp nặng và nhạy cảm:
-- `server/.env` (chứa mật khẩu quản trị, khóa thiết bị và Ngrok Authtoken)
-- `server/node_modules/` và `server/data/*.db*`
-- `mobile-app/build/`, `mobile-app/.dart_tool/`, `mobile-app/android/.gradle/`
-- `firmware/**/build/`
+## API chính
 
+Gửi khóa qua header `X-BECA-KEY`.
+
+| Phương thức | Đường dẫn | Chức năng |
+| :--- | :--- | :--- |
+| GET | `/api/health` | Trạng thái server (không cần khóa) |
+| GET | `/api/realtime` | Số liệu hiện tại |
+| GET, PATCH | `/api/config` | Đọc, sửa cấu hình và điều khiển |
+| GET | `/api/history` | Lịch sử đo |
+| GET | `/api/events` | Nhật ký sự kiện |
+| GET | `/api/export/csv` | Xuất CSV |
+| WS | `/ws?role=client` hoặc `device` | Dữ liệu thời gian thực |
+
+## Hạn chế hiện tại
+
+- Lịch đèn chỉ đúng khi giờ bật nhỏ hơn giờ tắt (không qua nửa đêm).
+- Bơm tự động chưa có khoảng trễ (hysteresis), relay có thể bật tắt liên tục khi số đo dao động quanh ngưỡng.
+- OTA không kiểm tra chứng chỉ TLS (`setInsecure`).
+- Cảm biến cần được hiệu chuẩn. Độ đục là phần trăm tương đối, không phải NTU.
+- Firmware luôn báo `sensorOk = true`, chưa phát hiện được cảm biến hỏng hay tuột dây.
+- `DEVICE_KEY` cũng gọi được REST API, nên cần bảo vệ như mật khẩu quản trị.
+
+## Tác giả
+
+Ngô Bỉnh Hoàng
